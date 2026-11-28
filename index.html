@@ -17,13 +17,11 @@
     .aba.ativo { background:#222; color:white; }
     .pedido { background:#f8f8f8; padding:15px; border-radius:10px; margin-bottom:12px; }
     button.confirmar { background:#28a745; color:white; padding:10px; border:none; border-radius:6px; margin-top:8px; }
-    .aviso { background:#ffff99; padding:10px; border-radius:8px; margin-bottom:15px; }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>🏍️ Painel do Dono</h1>
-    <div class="aviso" id="caixaAviso"></div>
     <div class="abas">
       <button class="aba ativo" onclick="mostrarAba('pix')">⌛ PIX</button>
       <button class="aba" onclick="mostrarAba('pedidos')">📦 Pedidos</button>
@@ -66,10 +64,6 @@ function mostrarAba(nome){
   document.getElementById("area"+nome.charAt(0).toUpperCase()+nome.slice(1)).style.display = "block";
 }
 
-db.collection("pedidos").onSnapshot(snapTodos=>{
-  document.getElementById("caixaAviso").innerText = "Total de documentos na coleção pedidos: " + snapTodos.size;
-})
-
 db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
   let html = "";
   snap.forEach(doc=>{
@@ -78,7 +72,7 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
     <div class="pedido">
       <p><strong>Restaurante:</strong> ${p.restauranteNome}</p>
       <p><strong>Endereço:</strong> ${p.endereco}</p>
-      <p><strong>Valor Entrega:</strong> R$ ${p.valorEntrega}</p>
+      <p><strong>Valor Total:</strong> R$ ${p.valorTotal}</p>
       <button class="confirmar" onclick="confirmarPix('${doc.id}')">✅ CONFIRMAR PIX</button>
     </div>
     `;
@@ -100,7 +94,7 @@ db.collection("pedidos").where("status","==","aceito").onSnapshot(snap=>{
   let total = 0;
   snap.forEach(doc=>{
     const p = doc.data();
-    total += Number(p.valorEntrega || 0);
+    total += Number(p.valorTotal || 0);
   })
   document.getElementById("listaMotoboys").innerHTML = `<h3>Total a pagar para os motoboys: R$ ${total.toFixed(2)}</h3>`;
 })
