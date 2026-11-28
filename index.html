@@ -64,11 +64,13 @@ function mostrarAba(nome){
   document.getElementById("area"+nome.charAt(0).toUpperCase()+nome.slice(1)).style.display = "block";
 }
 
-// PEDIDOS AGUARDANDO APROVAÇÃO (aguardando-aprovacao)
+// PEGA OS PEDIDOS AGUARDANDO APROVAÇÃO
 db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
+  console.log("Quantidade de pedidos encontrados: ", snap.size);
   let html = "";
   snap.forEach(doc=>{
     const p = doc.data();
+    console.log("Dados do pedido: ", p);
     html += `
     <div class="pedido">
       <p><strong>Restaurante:</strong> ${p.restauranteNome}</p>
@@ -82,7 +84,7 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
   document.getElementById("listaPix").innerHTML = html;
 })
 
-// TODOS OS PEDIDOS
+// MOSTRA TODOS OS PEDIDOS
 db.collection("pedidos").onSnapshot(snap=>{
   let html = "";
   snap.forEach(doc=>{
@@ -92,7 +94,6 @@ db.collection("pedidos").onSnapshot(snap=>{
   document.getElementById("listaPedidos").innerHTML = html;
 })
 
-// VALORES DOS MOTOBOYS
 db.collection("pedidos").where("status","==","aceito").onSnapshot(snap=>{
   let total = 0;
   snap.forEach(doc=>{
