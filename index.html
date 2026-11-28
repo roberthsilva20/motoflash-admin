@@ -16,9 +16,7 @@
     button{padding:10px 14px;border:none;border-radius:6px;margin:5px 0}
     .botaoVerde{background:#28a745;color:white}
     .botaoAzul{background:#007bff;color:white}
-    .botaoLaranja{background:#fd7e14;color:white}
     .pedido{border:1px solid #ddd;padding:12px;border-radius:8px;margin:10px 0}
-    input{padding:8px;width:100%;border:1px solid #ccc;border-radius:6px;margin:5px 0}
     .aba{display:none}
     .abaAtiva{display:block}
   </style>
@@ -28,7 +26,7 @@
   <h2>🏍️ Painel do Dono</h2>
   <div class="botoesAbas">
     <button class="botaoAba botaoAbaAtivo" onclick="trocarAba('pix')">⏳ PIX</button>
-    <button class="botaoAba" onclick="trocarAba('pedidos')">📦 Pedidos</button>
+    <button class="botaoAba" onclick="trocarAba('historico')">📜 Histórico Pedidos</button>
     <button class="botaoAba" onclick="trocarAba('motoboys')">💸 Motoboys</button>
   </div>
 
@@ -38,10 +36,10 @@
     <div id="listaPix"></div>
   </div>
 
-  <!-- ABA PEDIDOS -->
-  <div id="abaPedidos" class="aba">
-    <h3>Todos os pedidos (editar idMotoboy aqui)</h3>
-    <div id="listaTodosPedidos"></div>
+  <!-- ABA HISTÓRICO -->
+  <div id="abaHistorico" class="aba">
+    <h3>Todos os pedidos</h3>
+    <div id="listaHistorico"></div>
   </div>
 
   <!-- ABA MOTOBOYS -->
@@ -52,6 +50,8 @@
 </div>
 
 <script>
+const TAXA_DA_EMPRESA = 0.20;
+
 const firebaseConfig = {
   apiKey: "AIzaSyBD9qiDcnYQJDGn850KUkMpiBatuP0DWT8",
   authDomain: "motoflash-b1396.firebaseapp.com",
@@ -69,8 +69,8 @@ function trocarAba(nomeAba){
   if(nomeAba === "pix"){
     document.getElementById("abaPix").classList.add("abaAtiva");
     event.target.classList.add("botaoAbaAtivo");
-  }else if(nomeAba === "pedidos"){
-    document.getElementById("abaPedidos").classList.add("abaAtiva");
+  }else if(nomeAba === "historico"){
+    document.getElementById("abaHistorico").classList.add("abaAtiva");
     event.target.classList.add("botaoAbaAtivo");
   }else if(nomeAba === "motoboys"){
     document.getElementById("abaMotoboys").classList.add("abaAtiva");
@@ -78,16 +78,19 @@ function trocarAba(nomeAba){
   }
 }
 
-// CARREGAR PEDIDOS AGUARDANDO PIX
 db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
   let htmlPix = "";
   snap.forEach(doc=>{
     const d = doc.data();
+    const valorEmpresa = Number(d.valorTotal) * TAXA_DA_EMPRESA;
+    const valorMotoboy = Number(d.valorTotal) - valorEmpresa;
     htmlPix += `
     <div class="pedido">
       <p>Restaurante: ${d.restauranteNome}</p>
       <p>Endereço: ${d.endereco}</p>
-      <p>Valor: R$ ${d.valorTotal}</p>
+      <p>Valor Pedido: R$ ${Number(d.valorTotal).toFixed(2)}</p>
+      <p>✅ Seu lucro: R$ ${valorEmpresa.toFixed(2)}</p>
+      <p>🏍️ Valor para motoboy: R$ ${valorMotoboy.toFixed(2)}</p>
       <button class="botaoVerde" onclick="confirmarPix('${doc.id}')">✅ Confirmar PIX</button>
     </div>
     `;
@@ -96,32 +99,31 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
   document.getElementById("listaPix").innerHTML = htmlPix;
 })
 
-// CARREGAR TODOS OS PEDIDOS + CAMPO PARA PREENCHER idMotoboy
 db.collection("pedidos").onSnapshot(snap=>{
-  let htmlTodos = "";
+  let htmlHistorico = "";
   snap.forEach(doc=>{
     const d = doc.data();
-    htmlTodos += `
+    const valorMotoboy = Number(d.valorTotal) - (Number(d.valorTotal)*TAXA_DA_EMPRESA);
+    htmlHistorico += `
     <div class="pedido">
-      <p><strong>ID Pedido:</strong> ${doc.id}</p>
       <p><strong>Status:</strong> ${d.status}</p>
-      <p><strong>idMotoboy atual:</strong> ${d.idMotoboy || "VAZIO!"}</p>
-      <input type="text" id="campo_${doc.id}" placeholder="COLE AQUI O UID DO MOTOBOY">
-      <button class="botaoLaranja" onclick="salvarIdMotoboy('${doc.id}')">💾 SALVAR ID MOTOBOY</button>
+      <p><strong>UID Motoboy:</strong> ${d.idMotoboy || "AINDA NÃO ACEITO"}</p>
+      <p><strong>Endereço:</strong> ${d.endereco}</p>
+      <p><strong>Valor para motoboy:</strong> R$ ${valorMotoboy.toFixed(2)}</p>
     </div>
     `;
   })
-  document.getElementById("listaTodosPedidos").innerHTML = htmlTodos;
+  document.getElementById("listaHistorico").innerHTML = htmlHistorico;
 })
 
-// CARREGAR SALDO INDIVIDUAL POR MOTOBOY
 db.collection("pedidos").where("status","==","aceito").onSnapshot(snap=>{
   let saldos = {};
   snap.forEach(doc=>{
     const d = doc.data();
     if(d.idMotoboy){
       if(!saldos[d.idMotoboy]) saldos[d.idMotoboy] = 0;
-      saldos[d.idMotoboy] += Number(d.valorTotal);
+      const valorMotoboy = Number(d.valorTotal) - (Number(d.valorTotal)*TAXA_DA_EMPRESA);
+      saldos[d.idMotoboy] += valorMotoboy;
     }
   })
   let htmlSaldo = "";
@@ -129,12 +131,12 @@ db.collection("pedidos").where("status","==","aceito").onSnapshot(snap=>{
     htmlSaldo += `
     <div class="pedido">
       <p><strong>UID Motoboy:</strong> ${uidMb}</p>
-      <p><strong>Valor a pagar:</strong> R$ ${saldos[uidMb].toFixed(2)}</p>
-      <button class="botaoAzul" onclick="marcarPago('${uidMb}')">✅ MARCAR ESSE MOTOBOY COMO PAGO</button>
+      <p><strong>Valor que você deve pagar:</strong> R$ ${saldos[uidMb].toFixed(2)}</p>
+      <button class="botaoAzul" onclick="marcarPago('${uidMb}')">✅ MARCAR COMO PAGO</button>
     </div>
     `;
   }
-  if(htmlSaldo === "") htmlSaldo = "<p>Nenhum saldo pendente! Vá na aba pedidos e preencha o UID do motoboy nos pedidos aceitos!</p>";
+  if(htmlSaldo === "") htmlSaldo = "<p>Nenhum saldo pendente!</p>";
   document.getElementById("listaSaldoMotoboys").innerHTML = htmlSaldo;
 })
 
@@ -143,23 +145,13 @@ async function confirmarPix(idPedido){
   alert("PIX CONFIRMADO!");
 }
 
-async function salvarIdMotoboy(idPedido){
-  const valor = document.getElementById("campo_"+idPedido).value.trim();
-  if(!valor){
-    alert("Digite o UID do motoboy!");
-    return;
-  }
-  await db.collection("pedidos").doc(idPedido).update({idMotoboy: valor});
-  alert("ID salvo! Agora vai aparecer na lista de saldo!");
-}
-
 async function marcarPago(uidMotoboy){
   if(!confirm("Tem certeza que já pagou esse motoboy?")) return;
   const snap = await db.collection("pedidos").where("idMotoboy","==",uidMotoboy).where("status","==","aceito").get();
   snap.forEach(async (doc)=>{
     await doc.ref.update({status:"pago"});
   })
-  alert("PAGO! O saldo some tanto no painel do dono quanto no painel do motoboy!");
+  alert("PAGO!");
 }
 </script>
 </body>
