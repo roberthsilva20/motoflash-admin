@@ -34,7 +34,7 @@
     </div>
 
     <div id="areaPedidos" style="display:none;">
-      <h2>📦 Todos os Pedidos</h2>
+      <h2>📦 LISTA COMPLETA DE TODOS OS PEDIDOS</h2>
       <div id="listaPedidos"></div>
     </div>
 
@@ -64,11 +64,31 @@ function mostrarAba(nome){
   document.getElementById("area"+nome.charAt(0).toUpperCase()+nome.slice(1)).style.display = "block";
 }
 
-db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
-  let html = "";
+// MOSTRA TODOS OS PEDIDOS PRIMEIRO
+db.collection("pedidos").onSnapshot(snap=>{
+  let htmlTodos = "";
   snap.forEach(doc=>{
     const p = doc.data();
-    html += `
+    htmlTodos += `
+    <div class="pedido">
+      <p><strong>ID:</strong> ${doc.id}</p>
+      <p><strong>Status:</strong> ${p.status}</p>
+      <p><strong>Restaurante:</strong> ${p.restauranteNome}</p>
+      <p><strong>Endereço:</strong> ${p.endereco}</p>
+      <p><strong>Valor Total:</strong> R$ ${p.valorTotal}</p>
+    </div>
+    `;
+  })
+  if(htmlTodos === "") htmlTodos = "<p>Nenhum pedido encontrado na coleção pedidos!</p>";
+  document.getElementById("listaPedidos").innerHTML = htmlTodos;
+})
+
+// FILTRA SOMENTE os que estão aguardando aprovação
+db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
+  let htmlPix = "";
+  snap.forEach(doc=>{
+    const p = doc.data();
+    htmlPix += `
     <div class="pedido">
       <p><strong>Restaurante:</strong> ${p.restauranteNome}</p>
       <p><strong>Endereço:</strong> ${p.endereco}</p>
@@ -77,17 +97,8 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
     </div>
     `;
   })
-  if(html === "") html = "<p>Nenhum pedido aguardando confirmação.</p>";
-  document.getElementById("listaPix").innerHTML = html;
-})
-
-db.collection("pedidos").onSnapshot(snap=>{
-  let html = "";
-  snap.forEach(doc=>{
-    const p = doc.data();
-    html += `<div class="pedido"><p>Status: ${p.status}</p><p>Restaurante: ${p.restauranteNome}</p></div>`;
-  })
-  document.getElementById("listaPedidos").innerHTML = html;
+  if(htmlPix === "") htmlPix = "<p>Nenhum pedido aguardando confirmação.</p>";
+  document.getElementById("listaPix").innerHTML = htmlPix;
 })
 
 db.collection("pedidos").where("status","==","aceito").onSnapshot(snap=>{
