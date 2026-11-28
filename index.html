@@ -10,17 +10,45 @@
     * {margin:0;padding:0;box-sizing:border-box;font-family:Arial}
     body{background:#f4f4f4;padding:20px}
     .caixa{background:white;padding:20px;border-radius:12px;max-width:600px;margin:0 auto}
-    button{padding:10px 14px;border:none;border-radius:6px;margin:5px}
+    .botoesAbas{display:flex;gap:8px;margin-bottom:20px}
+    .botaoAba{flex:1;padding:12px;border:none;border-radius:8px;font-weight:bold}
+    .botaoAbaAtivo{background:#222;color:white}
+    button{padding:10px 14px;border:none;border-radius:6px;margin:5px 0}
     .botaoVerde{background:#28a745;color:white}
     .botaoAzul{background:#007bff;color:white}
-    .motoboyBox{border:2px solid #222;padding:15px;border-radius:10px;margin:15px 0}
+    .botaoLaranja{background:#fd7e14;color:white}
+    .pedido{border:1px solid #ddd;padding:12px;border-radius:8px;margin:10px 0}
+    input{padding:8px;width:100%;border:1px solid #ccc;border-radius:6px;margin:5px 0}
+    .aba{display:none}
+    .abaAtiva{display:block}
   </style>
 </head>
 <body>
 <div class="caixa">
-  <h2>Painel do Dono</h2>
-  <h3>💸 Lista de cada Motoboy com saldo a receber</h3>
-  <div id="listaSaldoMotoboys"></div>
+  <h2>🏍️ Painel do Dono</h2>
+  <div class="botoesAbas">
+    <button class="botaoAba botaoAbaAtivo" onclick="trocarAba('pix')">⏳ PIX</button>
+    <button class="botaoAba" onclick="trocarAba('pedidos')">📦 Pedidos</button>
+    <button class="botaoAba" onclick="trocarAba('motoboys')">💸 Motoboys</button>
+  </div>
+
+  <!-- ABA PIX -->
+  <div id="abaPix" class="aba abaAtiva">
+    <h3>Pedidos aguardando confirmação do PIX</h3>
+    <div id="listaPix"></div>
+  </div>
+
+  <!-- ABA PEDIDOS -->
+  <div id="abaPedidos" class="aba">
+    <h3>Todos os pedidos (editar idMotoboy aqui)</h3>
+    <div id="listaTodosPedidos"></div>
+  </div>
+
+  <!-- ABA MOTOBOYS -->
+  <div id="abaMotoboys" class="aba">
+    <h3>Saldo individual de cada motoboy</h3>
+    <div id="listaSaldoMotoboys"></div>
+  </div>
 </div>
 
 <script>
@@ -35,42 +63,103 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 
-function carregarSaldoIndividual(){
-  db.collection("pedidos").where("status","==","aceito").onSnapshot(snap=>{
-    let saldos = {};
-    snap.forEach(doc=>{
-      const dados = doc.data();
-      if(dados.idMotoboy){
-        if(!saldos[dados.idMotoboy]) saldos[dados.idMotoboy] = 0;
-        saldos[dados.idMotoboy] += Number(dados.valorTotal);
-      }
-    })
-    let htmlFinal = "";
-    for(const uidMb in saldos){
-      htmlFinal += `
-      <div class="motoboyBox">
-        <p><strong>ID Motoboy: ${uidMb}</strong></p>
-        <p>Valor que ele deve receber: R$ ${saldos[uidMb].toFixed(2)}</p>
-        <button class="botaoAzul" onclick="marcarComoPago('${uidMb}')">✅ MARCAR ESSE MOTOBOY COMO PAGO</button>
-      </div>
-      `;
-    }
-    if(htmlFinal === ""){
-      htmlFinal = "<p>Nenhum motoboy com saldo pendente! Confira se os pedidos tem o campo idMotoboy preenchido!</p>";
-    }
-    document.getElementById("listaSaldoMotoboys").innerHTML = htmlFinal;
-  })
+function trocarAba(nomeAba){
+  document.querySelectorAll(".aba").forEach(el=>el.classList.remove("abaAtiva"));
+  document.querySelectorAll(".botaoAba").forEach(el=>el.classList.remove("botaoAbaAtivo"));
+  if(nomeAba === "pix"){
+    document.getElementById("abaPix").classList.add("abaAtiva");
+    event.target.classList.add("botaoAbaAtivo");
+  }else if(nomeAba === "pedidos"){
+    document.getElementById("abaPedidos").classList.add("abaAtiva");
+    event.target.classList.add("botaoAbaAtivo");
+  }else if(nomeAba === "motoboys"){
+    document.getElementById("abaMotoboys").classList.add("abaAtiva");
+    event.target.classList.add("botaoAbaAtivo");
+  }
 }
-carregarSaldoIndividual();
 
-async function marcarComoPago(uidMotoboy){
-  const confirma = confirm("Tem CERTEZA que já pagou esse motoboy? Todos os pedidos ACEITOS dele vão virar status PAGO e somir do saldo dele no painel!");
-  if(!confirma) return;
-  const listaPedidos = await db.collection("pedidos").where("idMotoboy","==",uidMotoboy).where("status","==","aceito").get();
-  listaPedidos.forEach(async (docPedido)=>{
-    await docPedido.ref.update({status:"pago"});
+// CARREGAR PEDIDOS AGUARDANDO PIX
+db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
+  let htmlPix = "";
+  snap.forEach(doc=>{
+    const d = doc.data();
+    htmlPix += `
+    <div class="pedido">
+      <p>Restaurante: ${d.restauranteNome}</p>
+      <p>Endereço: ${d.endereco}</p>
+      <p>Valor: R$ ${d.valorTotal}</p>
+      <button class="botaoVerde" onclick="confirmarPix('${doc.id}')">✅ Confirmar PIX</button>
+    </div>
+    `;
   })
-  alert("PAGAMENTO CONFIRMADO!");
+  if(htmlPix === "") htmlPix = "<p>Nenhum pedido aguardando confirmação!</p>";
+  document.getElementById("listaPix").innerHTML = htmlPix;
+})
+
+// CARREGAR TODOS OS PEDIDOS + CAMPO PARA PREENCHER idMotoboy
+db.collection("pedidos").onSnapshot(snap=>{
+  let htmlTodos = "";
+  snap.forEach(doc=>{
+    const d = doc.data();
+    htmlTodos += `
+    <div class="pedido">
+      <p><strong>ID Pedido:</strong> ${doc.id}</p>
+      <p><strong>Status:</strong> ${d.status}</p>
+      <p><strong>idMotoboy atual:</strong> ${d.idMotoboy || "VAZIO!"}</p>
+      <input type="text" id="campo_${doc.id}" placeholder="COLE AQUI O UID DO MOTOBOY">
+      <button class="botaoLaranja" onclick="salvarIdMotoboy('${doc.id}')">💾 SALVAR ID MOTOBOY</button>
+    </div>
+    `;
+  })
+  document.getElementById("listaTodosPedidos").innerHTML = htmlTodos;
+})
+
+// CARREGAR SALDO INDIVIDUAL POR MOTOBOY
+db.collection("pedidos").where("status","==","aceito").onSnapshot(snap=>{
+  let saldos = {};
+  snap.forEach(doc=>{
+    const d = doc.data();
+    if(d.idMotoboy){
+      if(!saldos[d.idMotoboy]) saldos[d.idMotoboy] = 0;
+      saldos[d.idMotoboy] += Number(d.valorTotal);
+    }
+  })
+  let htmlSaldo = "";
+  for(let uidMb in saldos){
+    htmlSaldo += `
+    <div class="pedido">
+      <p><strong>UID Motoboy:</strong> ${uidMb}</p>
+      <p><strong>Valor a pagar:</strong> R$ ${saldos[uidMb].toFixed(2)}</p>
+      <button class="botaoAzul" onclick="marcarPago('${uidMb}')">✅ MARCAR ESSE MOTOBOY COMO PAGO</button>
+    </div>
+    `;
+  }
+  if(htmlSaldo === "") htmlSaldo = "<p>Nenhum saldo pendente! Vá na aba pedidos e preencha o UID do motoboy nos pedidos aceitos!</p>";
+  document.getElementById("listaSaldoMotoboys").innerHTML = htmlSaldo;
+})
+
+async function confirmarPix(idPedido){
+  await db.collection("pedidos").doc(idPedido).update({status:"confirmado"});
+  alert("PIX CONFIRMADO!");
+}
+
+async function salvarIdMotoboy(idPedido){
+  const valor = document.getElementById("campo_"+idPedido).value.trim();
+  if(!valor){
+    alert("Digite o UID do motoboy!");
+    return;
+  }
+  await db.collection("pedidos").doc(idPedido).update({idMotoboy: valor});
+  alert("ID salvo! Agora vai aparecer na lista de saldo!");
+}
+
+async function marcarPago(uidMotoboy){
+  if(!confirm("Tem certeza que já pagou esse motoboy?")) return;
+  const snap = await db.collection("pedidos").where("idMotoboy","==",uidMotoboy).where("status","==","aceito").get();
+  snap.forEach(async (doc)=>{
+    await doc.ref.update({status:"pago"});
+  })
+  alert("PAGO! O saldo some tanto no painel do dono quanto no painel do motoboy!");
 }
 </script>
 </body>
