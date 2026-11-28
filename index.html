@@ -17,6 +17,9 @@
     .botaoVerde{background:#28a745;color:white}
     .botaoAzul{background:#007bff;color:white}
     .pedido{border:1px solid #ddd;padding:12px;border-radius:8px;margin:10px 0}
+    .statusEntregue{background:#c3e6cb;color:#155724;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
+    .statusAceito{background:#fff3cd;color:#856404;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
+    .statusConfirmado{background:#cce5ff;color:#004085;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
     .aba{display:none}
     .abaAtiva{display:block}
   </style>
@@ -85,9 +88,9 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
     <div class="pedido">
       <p>Restaurante: ${d.restauranteNome}</p>
       <p>Endereço: ${d.endereco}</p>
-      <p>Valor Pedido: R$ ${Number(d.valorTotal).toFixed(2)}</p>
-      <p>✅ Seu lucro: R$ ${valorEmpresa.toFixed(2)}</p>
-      <p>🏍️ Valor para motoboy: R$ ${valorMotoboy.toFixed(2)}</p>
+      <p>Valor Pedido: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")}</p>
+      <p>✅ Seu lucro: R$ ${valorEmpresa.toFixed(2).replace(".",",")}</p>
+      <p>🏍️ Valor para motoboy: R$ ${valorMotoboy.toFixed(2).replace(".",",")}</p>
       <button class="botaoVerde" onclick="confirmarPix('${doc.id}')">✅ Confirmar PIX</button>
     </div>
     `;
@@ -101,35 +104,45 @@ db.collection("pedidos").onSnapshot(snap=>{
   snap.forEach(doc=>{
     const d = doc.data();
     const valorMotoboy = Number(d.valorTotal) - (Number(d.valorTotal)*TAXA_DA_EMPRESA);
+    let textoStatus = "";
+    if(d.status === "entregue"){
+      textoStatus = `<span class="statusEntregue">✅ ENTREGUE</span>`;
+    }else if(d.status === "aceito"){
+      textoStatus = `<span class="statusAceito">⚠️ ACEITO</span>`;
+    }else if(d.status === "confirmado"){
+      textoStatus = `<span class="statusConfirmado">✔️ CONFIRMADO</span>`;
+    }else{
+      textoStatus = `<span>${d.status}</span>`;
+    }
     htmlHistorico += `
     <div class="pedido">
-      <p><strong>Status:</strong> ${d.status}</p>
-      <p><strong>UID Motoboy:</strong> ${d.idMotoboy || "AINDA NÃO ACEITO"}</p>
+      <p><strong>Status:</strong> ${textoStatus}</p>
+      <p><strong>Motoboy:</strong> ${d.motoboyNome || d.idMotoboy || "Sem motoboy"}</p>
       <p><strong>Endereço:</strong> ${d.endereco}</p>
-      <p><strong>Valor para motoboy:</strong> R$ ${valorMotoboy.toFixed(2)}</p>
+      <p><strong>Valor para motoboy:</strong> R$ ${valorMotoboy.toFixed(2).replace(".",",")}</p>
     </div>
     `;
   })
   document.getElementById("listaHistorico").innerHTML = htmlHistorico;
 })
 
-db.collection("pedidos").where("status","==","aceito").onSnapshot(snap=>{
+db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy","==",false).onSnapshot(snap=>{
   let saldos = {};
   snap.forEach(doc=>{
     const d = doc.data();
     if(d.idMotoboy){
-      if(!saldos[d.idMotoboy]) saldos[d.idMotoboy] = 0;
+      if(!saldos[d.idMotoboy]) saldos[d.idMotoboy] = {nome:d.motoboyNome || d.idMotoboy, valor:0};
       const valorMotoboy = Number(d.valorTotal) - (Number(d.valorTotal)*TAXA_DA_EMPRESA);
-      saldos[d.idMotoboy] += valorMotoboy;
+      saldos[d.idMotoboy].valor += valorMotoboy;
     }
   })
   let htmlSaldo = "";
   for(let uidMb in saldos){
     htmlSaldo += `
     <div class="pedido">
-      <p><strong>UID Motoboy:</strong> ${uidMb}</p>
-      <p><strong>Valor que você deve pagar:</strong> R$ ${saldos[uidMb].toFixed(2)}</p>
-      <button class="botaoAzul" onclick="marcarPago('${uidMb}')">✅ MARCAR COMO PAGO</button>
+      <p><strong>Motoboy:</strong> ${saldos[uidMb].nome}</p>
+      <p><strong>Valor que você deve pagar:</strong> R$ ${saldos[uidMb].valor.toFixed(2).replace(".",",")}</p>
+      <button class="botaoAzul" onclick="marcarPago('${uidMb}')">✅ MARCAR COMO PAGO E ZERAR</button>
     </div>
     `;
   }
@@ -143,12 +156,12 @@ async function confirmarPix(idPedido){
 }
 
 async function marcarPago(uidMotoboy){
-  if(!confirm("Tem certeza que já pagou esse motoboy?")) return;
-  const snap = await db.collection("pedidos").where("idMotoboy","==",uidMotoboy).where("status","==","aceito").get();
+  if(!confirm("Tem CERTEZA que já pagou TODO o saldo desse motoboy?")) return;
+  const snap = await db.collection("pedidos").where("idMotoboy","==",uidMotoboy).where("status","==","entregue").where("pagoParaMotoboy","==",false).get();
   snap.forEach(async (doc)=>{
-    await doc.ref.update({status:"pago"});
+    await doc.ref.update({pagoParaMotoboy:true});
   })
-  alert("PAGO!");
+  alert("✅ TODOS os pedidos desse motoboy foram marcados como PAGO! O saldo foi zerado!");
 }
 </script>
 </body>
