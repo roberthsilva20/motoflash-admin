@@ -64,7 +64,6 @@ function mostrarAba(nome){
   document.getElementById("area"+nome.charAt(0).toUpperCase()+nome.slice(1)).style.display = "block";
 }
 
-// MOSTRA TODOS OS PEDIDOS PRIMEIRO
 db.collection("pedidos").onSnapshot(snap=>{
   let htmlTodos = "";
   snap.forEach(doc=>{
@@ -83,7 +82,6 @@ db.collection("pedidos").onSnapshot(snap=>{
   document.getElementById("listaPedidos").innerHTML = htmlTodos;
 })
 
-// FILTRA SOMENTE os que estão aguardando aprovação
 db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
   let htmlPix = "";
   snap.forEach(doc=>{
