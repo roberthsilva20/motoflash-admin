@@ -51,6 +51,8 @@
 
 <script>
 const TAXA_DA_EMPRESA = 0.20;
+// COLOQUE AQUI A CHAVE DE SERVIDOR DO FCM (você pega no Firebase Console → Configurações do Projeto → Cloud Messaging → Chave do servidor)
+const FCM_SERVER_KEY = "COLOQUE_AQUI_SUA_CHAVE_SERVIDOR_FCM";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBD9qiDcnYQJDGn850KUkMpiBatuP0DWT8",
@@ -78,6 +80,27 @@ function trocarAba(nomeAba){
   }
 }
 
+async function enviarNotificacaoParaMotoboys(titulo, mensagem){
+  const usuariosSnap = await db.collection("usuarios").where("tipo","==","motoboy").where("fcmToken","!=","").get();
+  usuariosSnap.forEach(async (docUsuario)=>{
+    const token = docUsuario.data().fcmToken;
+    await fetch("https://fcm.googleapis.com/fcm/send",{
+      method:"POST",
+      headers:{
+        "Authorization": `key=${FCM_SERVER_KEY}`,
+        "Content-Type":"application/json"
+      },
+      body: JSON.stringify({
+        to: token,
+        notification:{
+          title: titulo,
+          body: mensagem
+        }
+      })
+    })
+  })
+}
+
 db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
   let htmlPix = "";
   snap.forEach(doc=>{
@@ -91,7 +114,7 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
       <p>Valor Pedido: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")}</p>
       <p>✅ Seu lucro: R$ ${valorEmpresa.toFixed(2).replace(".",",")}</p>
       <p>🏍️ Valor para motoboy: R$ ${valorMotoboy.toFixed(2).replace(".",",")}</p>
-      <button class="botaoVerde" onclick="confirmarPix('${doc.id}')">✅ Confirmar PIX</button>
+      <button class="botaoVerde" onclick="confirmarPix('${doc.id}','${d.restauranteNome || "Restaurante"}','${d.enderecoDestino || d.endereco}')">✅ Confirmar PIX</button>
     </div>
     `;
   })
@@ -150,9 +173,10 @@ db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy"
   document.getElementById("listaSaldoMotoboys").innerHTML = htmlSaldo;
 })
 
-async function confirmarPix(idPedido){
+async function confirmarPix(idPedido, nomeRestaurante, destino){
   await db.collection("pedidos").doc(idPedido).update({status:"confirmado"});
-  alert("PIX CONFIRMADO!");
+  await enviarNotificacaoParaMotoboys("🚨 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!", `${nomeRestaurante} → ${destino}`);
+  alert("PIX CONFIRMADO! Aviso enviado para os motoboys que habilitaram as notificações!");
 }
 
 async function marcarPago(uidMotoboy){
