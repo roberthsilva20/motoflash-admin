@@ -60,6 +60,7 @@
 <script>
 const TAXA_DA_EMPRESA = 0.20;
 const FCM_SERVER_KEY = "COLOQUE_A_SUA_CHAVE_SERVIDOR_AQUI";
+const LINK_GRUPO_WHATSAPP = "https://chat.whatsapp.com/CwpMKcZveAM7G6qEOd6TMF";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBD9qiDcnYQJDGn850KUkMpiBatuP0DWT8",
@@ -126,13 +127,25 @@ db.collection("pedidos").onSnapshot(snap=>{
     }else{
       textoStatus = `<span>${d.status}</span>`;
     }
+
+    let botoesAviso = "";
+    if(d.status === "confirmado" && !d.avisoNotificacaoEnviado){
+      const mensagemGrupo = encodeURIComponent(`🚨 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!! Restaurante: ${d.restauranteNome || ""} | Valor: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")} | Acesse o painel do motoboy para aceitar!!! ${LINK_GRUPO_WHATSAPP}`);
+      botoesAviso = `
+        <button class="botaoLaranja" onclick="enviarAvisoManual('${doc.id}')">🔔 ENVIAR AVISO PUSH</button>
+        <a target="_blank" href="https://api.whatsapp.com/send?text=${mensagemGrupo}">
+          <button style="width:100%;padding:10px;background:#25D366;color:white;border:none;border-radius:6px;font-weight:bold;margin-top:5px;">💬 ENVIAR ALERTA NO GRUPO WHATSAPP</button>
+        </a>
+      `;
+    }
+
     htmlHistorico += `
     <div class="pedido">
       <p><strong>Status:</strong> ${textoStatus}</p>
       <p><strong>Motoboy:</strong> ${d.motoboyNome || d.idMotoboy || "Sem motoboy"}</p>
       <p><strong>Endereço:</strong> ${d.endereco}</p>
       <p><strong>Valor para motoboy:</strong> R$ ${valorMotoboy.toFixed(2).replace(".",",")}</p>
-      ${d.status === "confirmado" && !d.avisoNotificacaoEnviado ? `<button class="botaoLaranja" onclick="enviarAvisoManual('${doc.id}')">🔔 ENVIAR AVISO PARA MOTOBOYS</button>` : ""}
+      ${botoesAviso}
     </div>
     `;
   })
@@ -163,7 +176,6 @@ db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy"
   document.getElementById("listaSaldoMotoboys").innerHTML = htmlSaldo;
 })
 
-// ✅ AQUI FOI A CORREÇÃO: onde era tipoUsuario agora é tipo !!!
 db.collection("usuarios").where("tipo","==","motoboy").onSnapshot(snap=>{
   let htmlListaMotoboys = "";
   snap.forEach(doc=>{
@@ -186,7 +198,7 @@ async function confirmarPix(idPedido){
     status:"confirmado",
     avisoNotificacaoEnviado: false
   });
-  alert("PIX CONFIRMADO! Agora vá no histórico e clique no botão laranja para enviar o aviso para os motoboys!");
+  alert("PIX CONFIRMADO! Agora vá no histórico e clique nos botões para avisar os motoboys!");
 }
 
 async function enviarAvisoManual(idPedido){
