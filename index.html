@@ -32,6 +32,7 @@
   <div class="botoesAbas">
     <button class="botaoAba botaoAbaAtivo" onclick="trocarAba('pix')">⏳ PIX</button>
     <button class="botaoAba" onclick="trocarAba('historico')">📜 Histórico Pedidos</button>
+    <button class="botaoAba" onclick="trocarAba('meusGanhos')">💰 Meus Ganhos</button>
     <button class="botaoAba" onclick="trocarAba('motoboysSaldo')">💸 Saldo Motoboys</button>
     <button class="botaoAba" onclick="trocarAba('listaZap')">📱 Motoboys Zap</button>
   </div>
@@ -44,6 +45,11 @@
   <div id="abaHistorico" class="aba">
     <h3>Todos os pedidos</h3>
     <div id="listaHistorico"></div>
+  </div>
+
+  <div id="abaMeusGanhos" class="aba">
+    <h3>💰 Meus Ganhos (20%)</h3>
+    <div id="caixaMeusGanhos"></div>
   </div>
 
   <div id="abaMotoboysSaldo" class="aba">
@@ -81,6 +87,9 @@ function trocarAba(nomeAba){
     event.target.classList.add("botaoAbaAtivo");
   }else if(nomeAba === "historico"){
     document.getElementById("abaHistorico").classList.add("abaAtiva");
+    event.target.classList.add("botaoAbaAtivo");
+  }else if(nomeAba === "meusGanhos"){
+    document.getElementById("abaMeusGanhos").classList.add("abaAtiva");
     event.target.classList.add("botaoAbaAtivo");
   }else if(nomeAba === "motoboysSaldo"){
     document.getElementById("abaMotoboysSaldo").classList.add("abaAtiva");
@@ -163,6 +172,20 @@ ${LINK_PAINEL_MOTOBOY}`);
     `;
   })
   document.getElementById("listaHistorico").innerHTML = htmlHistorico;
+})
+
+db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
+  let totalGanhos = 0;
+  snap.forEach(doc=>{
+    const d = doc.data();
+    totalGanhos += Number(d.valorTotal) * TAXA_DA_EMPRESA;
+  })
+  document.getElementById("caixaMeusGanhos").innerHTML = `
+    <div class="pedido">
+      <h2 style="color:green">💵 TOTAL DOS MEUS GANHOS: R$ ${totalGanhos.toFixed(2).replace(".",",")}</h2>
+      <p>Calculado sobre todos os pedidos que já foram marcados como ENTREGUES!</p>
+    </div>
+  `;
 })
 
 db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy","==",false).onSnapshot(snap=>{
