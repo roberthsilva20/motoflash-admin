@@ -163,7 +163,8 @@ db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy"
   document.getElementById("listaSaldoMotoboys").innerHTML = htmlSaldo;
 })
 
-db.collection("usuarios").where("tipoUsuario","==","motoboy").onSnapshot(snap=>{
+// ✅ AQUI FOI A CORREÇÃO: onde era tipoUsuario agora é tipo !!!
+db.collection("usuarios").where("tipo","==","motoboy").onSnapshot(snap=>{
   let htmlListaMotoboys = "";
   snap.forEach(doc=>{
     const mb = doc.data();
