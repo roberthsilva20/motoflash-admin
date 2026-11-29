@@ -10,13 +10,14 @@
     * {margin:0;padding:0;box-sizing:border-box;font-family:Arial}
     body{background:#f4f4f4;padding:20px}
     .caixa{background:white;padding:20px;border-radius:12px;max-width:600px;margin:0 auto}
-    .botoesAbas{display:flex;gap:8px;margin-bottom:20px}
-    .botaoAba{flex:1;padding:12px;border:none;border-radius:8px;font-weight:bold}
+    .botoesAbas{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+    .botaoAba{flex:1;padding:12px;border:none;border-radius:8px;font-weight:bold;font-size:12px}
     .botaoAbaAtivo{background:#222;color:white}
     button{padding:10px 14px;border:none;border-radius:6px;margin:5px 0}
     .botaoVerde{background:#28a745;color:white}
     .botaoAzul{background:#007bff;color:white}
     .botaoLaranja{background:#ff9800;color:white}
+    .botaoWhatsapp{background:#25D366;color:white;font-weight:bold}
     .pedido{border:1px solid #ddd;padding:12px;border-radius:8px;margin:10px 0}
     .statusEntregue{background:#c3e6cb;color:#155724;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
     .statusAceito{background:#fff3cd;color:#856404;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
@@ -31,7 +32,8 @@
   <div class="botoesAbas">
     <button class="botaoAba botaoAbaAtivo" onclick="trocarAba('pix')">⏳ PIX</button>
     <button class="botaoAba" onclick="trocarAba('historico')">📜 Histórico Pedidos</button>
-    <button class="botaoAba" onclick="trocarAba('motoboys')">💸 Motoboys</button>
+    <button class="botaoAba" onclick="trocarAba('motoboysSaldo')">💸 Saldo Motoboys</button>
+    <button class="botaoAba" onclick="trocarAba('listaZap')">📱 Motoboys Zap</button>
   </div>
 
   <div id="abaPix" class="aba abaAtiva">
@@ -44,15 +46,19 @@
     <div id="listaHistorico"></div>
   </div>
 
-  <div id="abaMotoboys" class="aba">
+  <div id="abaMotoboysSaldo" class="aba">
     <h3>Saldo individual de cada motoboy</h3>
     <div id="listaSaldoMotoboys"></div>
+  </div>
+
+  <div id="abaListaZap" class="aba">
+    <h3>Lista completa dos motoboys com WhatsApp</h3>
+    <div id="listaMotoboysZap"></div>
   </div>
 </div>
 
 <script>
 const TAXA_DA_EMPRESA = 0.20;
-// VOCÊ VAI PEGAR A CHAVE DE SERVIDOR DO FCM DEPOIS E COLOCAR AQUI
 const FCM_SERVER_KEY = "COLOQUE_A_SUA_CHAVE_SERVIDOR_AQUI";
 
 const firebaseConfig = {
@@ -75,8 +81,11 @@ function trocarAba(nomeAba){
   }else if(nomeAba === "historico"){
     document.getElementById("abaHistorico").classList.add("abaAtiva");
     event.target.classList.add("botaoAbaAtivo");
-  }else if(nomeAba === "motoboys"){
-    document.getElementById("abaMotoboys").classList.add("abaAtiva");
+  }else if(nomeAba === "motoboysSaldo"){
+    document.getElementById("abaMotoboysSaldo").classList.add("abaAtiva");
+    event.target.classList.add("botaoAbaAtivo");
+  }else if(nomeAba === "listaZap"){
+    document.getElementById("abaListaZap").classList.add("abaAtiva");
     event.target.classList.add("botaoAbaAtivo");
   }
 }
@@ -152,6 +161,23 @@ db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy"
   }
   if(htmlSaldo === "") htmlSaldo = "<p>Nenhum saldo pendente!</p>";
   document.getElementById("listaSaldoMotoboys").innerHTML = htmlSaldo;
+})
+
+db.collection("usuarios").where("tipoUsuario","==","motoboy").onSnapshot(snap=>{
+  let htmlListaMotoboys = "";
+  snap.forEach(doc=>{
+    const mb = doc.data();
+    const numeroZap = mb.numeroWhatsapp || "";
+    htmlListaMotoboys += `
+    <div class="pedido">
+      <p><strong>Nome: </strong>${mb.nome || "Sem nome cadastrado"}</p>
+      <p><strong>Whatsapp: </strong>${numeroZap || "Número não cadastrado ainda!"}</p>
+      ${numeroZap !== "" ? `<a target="_blank" href="https://wa.me/${numeroZap}?text=🚨 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!! Acesse o painel do motoboy para aceitar!"><button class="botaoWhatsapp">💬 AVISAR NO WHATSAPP</button></a>` : ""}
+    </div>
+    `;
+  })
+  if(htmlListaMotoboys === "") htmlListaMotoboys = "<p>Ainda não tem motoboys cadastrados!</p>";
+  document.getElementById("listaMotoboysZap").innerHTML = htmlListaMotoboys;
 })
 
 async function confirmarPix(idPedido){
