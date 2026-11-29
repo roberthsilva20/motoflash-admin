@@ -79,6 +79,12 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 
+function formatarDataHora(timestamp){
+  if(!timestamp) return "Sem data registrada (pedido antigo)";
+  const data = timestamp.toDate();
+  return data.toLocaleString('pt-BR');
+}
+
 function trocarAba(nomeAba){
   document.querySelectorAll(".aba").forEach(el=>el.classList.remove("abaAtiva"));
   document.querySelectorAll(".botaoAba").forEach(el=>el.classList.remove("botaoAbaAtivo"));
@@ -100,7 +106,7 @@ function trocarAba(nomeAba){
   }
 }
 
-db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
+db.collection("pedidos").where("status","==","aguardando-aprovacao").orderBy("dataCriacao","desc").onSnapshot(snap=>{
   let htmlPix = "";
   snap.forEach(doc=>{
     const d = doc.data();
@@ -109,6 +115,7 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
     const enderecoEntrega = d.endereco || d.enderecoDestino || "Endereço não preenchido pelo restaurante";
     htmlPix += `
     <div class="pedido">
+      <p><strong>📅 Data e Hora:</strong> ${formatarDataHora(d.dataCriacao)}</p>
       <p><strong>Restaurante:</strong> ${d.restauranteNome}</p>
       <p><strong>Endereço da entrega:</strong> ${enderecoEntrega}</p>
       <p>Valor Pedido: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")}</p>
@@ -122,7 +129,7 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
   document.getElementById("listaPix").innerHTML = htmlPix;
 })
 
-db.collection("pedidos").onSnapshot(snap=>{
+db.collection("pedidos").orderBy("dataCriacao","desc").onSnapshot(snap=>{
   let htmlHistorico = "";
   snap.forEach(doc=>{
     const d = doc.data();
@@ -162,6 +169,7 @@ ${LINK_PAINEL_MOTOBOY}`);
 
     htmlHistorico += `
     <div class="pedido">
+      <p><strong>📅 Data e Hora:</strong> ${formatarDataHora(d.dataCriacao)}</p>
       <p><strong>Status:</strong> ${textoStatus}</p>
       <p><strong>Restaurante:</strong> ${d.restauranteNome}</p>
       ${linhaMotoboy}
@@ -174,7 +182,7 @@ ${LINK_PAINEL_MOTOBOY}`);
   document.getElementById("listaHistorico").innerHTML = htmlHistorico;
 })
 
-db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
+db.collection("pedidos").where("status","==","entregue").orderBy("dataCriacao","desc").onSnapshot(snap=>{
   let totalGanhos = 0;
   snap.forEach(doc=>{
     const d = doc.data();
@@ -188,7 +196,7 @@ db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
   `;
 })
 
-db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy","==",false).onSnapshot(snap=>{
+db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy","==",false).orderBy("dataCriacao","desc").onSnapshot(snap=>{
   let saldos = {};
   snap.forEach(doc=>{
     const d = doc.data();
