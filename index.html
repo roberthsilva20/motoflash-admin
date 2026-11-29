@@ -97,10 +97,11 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
     const d = doc.data();
     const valorEmpresa = Number(d.valorTotal) * TAXA_DA_EMPRESA;
     const valorMotoboy = Number(d.valorTotal) - valorEmpresa;
+    const enderecoEntrega = d.endereco || d.enderecoDestino || "Endereço não preenchido pelo restaurante";
     htmlPix += `
     <div class="pedido">
-      <p>Restaurante: ${d.restauranteNome}</p>
-      <p>Endereço: ${d.endereco}</p>
+      <p><strong>Restaurante:</strong> ${d.restauranteNome}</p>
+      <p><strong>Endereço da entrega:</strong> ${enderecoEntrega}</p>
       <p>Valor Pedido: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")}</p>
       <p>✅ Seu lucro: R$ ${valorEmpresa.toFixed(2).replace(".",",")}</p>
       <p>🏍️ Valor para motoboy: R$ ${valorMotoboy.toFixed(2).replace(".",",")}</p>
@@ -117,6 +118,7 @@ db.collection("pedidos").onSnapshot(snap=>{
   snap.forEach(doc=>{
     const d = doc.data();
     const valorMotoboy = Number(d.valorTotal) - (Number(d.valorTotal)*TAXA_DA_EMPRESA);
+    const enderecoEntrega = d.endereco || d.enderecoDestino || "Endereço não preenchido pelo restaurante";
     let textoStatus = "";
     if(d.status === "entregue"){
       textoStatus = `<span class="statusEntregue">✅ ENTREGUE</span>`;
@@ -128,12 +130,17 @@ db.collection("pedidos").onSnapshot(snap=>{
       textoStatus = `<span>${d.status}</span>`;
     }
 
+    let linhaMotoboy = "";
+    if(d.motoboyNome){
+      linhaMotoboy = `<p><strong>Motoboy que aceitou:</strong> ${d.motoboyNome}</p>`;
+    }
+
     let botoesAviso = "";
     if(d.status === "confirmado" && !d.avisoNotificacaoEnviado){
       const mensagemGrupo = encodeURIComponent(`🔴 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!!
 🍽️ Restaurante: ${d.restauranteNome || ""}
+📍 Endereço da entrega: ${enderecoEntrega}
 💸 Valor: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")}
-📍 Endereço da entrega: ${d.endereco || ""}
 ✅ CLIQUE NO LINK ABAIXO E ACEITE O PEDIDO!!!
 ${LINK_PAINEL_MOTOBOY}`);
       botoesAviso = `
@@ -147,8 +154,9 @@ ${LINK_PAINEL_MOTOBOY}`);
     htmlHistorico += `
     <div class="pedido">
       <p><strong>Status:</strong> ${textoStatus}</p>
-      <p><strong>Motoboy:</strong> ${d.motoboyNome || d.idMotoboy || "Sem motoboy"}</p>
-      <p><strong>Endereço:</strong> ${d.endereco}</p>
+      <p><strong>Restaurante:</strong> ${d.restauranteNome}</p>
+      ${linhaMotoboy}
+      <p><strong>Endereço da entrega:</strong> ${enderecoEntrega}</p>
       <p><strong>Valor para motoboy:</strong> R$ ${valorMotoboy.toFixed(2).replace(".",",")}</p>
       ${botoesAviso}
     </div>
