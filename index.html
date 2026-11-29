@@ -60,7 +60,7 @@
 <script>
 const TAXA_DA_EMPRESA = 0.20;
 const FCM_SERVER_KEY = "COLOQUE_A_SUA_CHAVE_SERVIDOR_AQUI";
-const LINK_GRUPO_WHATSAPP = "https://chat.whatsapp.com/CwpMKcZveAM7G6qEOd6TMF";
+const LINK_PAINEL_MOTOBOY = "https://roberthsilva20.github.io/motoflash/painel.html";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBD9qiDcnYQJDGn850KUkMpiBatuP0DWT8",
@@ -130,7 +130,12 @@ db.collection("pedidos").onSnapshot(snap=>{
 
     let botoesAviso = "";
     if(d.status === "confirmado" && !d.avisoNotificacaoEnviado){
-      const mensagemGrupo = encodeURIComponent(`🚨 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!! Restaurante: ${d.restauranteNome || ""} | Valor: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")} | Acesse o painel do motoboy para aceitar!!! ${LINK_GRUPO_WHATSAPP}`);
+      const mensagemGrupo = encodeURIComponent(`🔴 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!!
+🍽️ Restaurante: ${d.restauranteNome || ""}
+💸 Valor: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")}
+📍 Endereço da entrega: ${d.endereco || ""}
+✅ CLIQUE NO LINK ABAIXO E ACEITE O PEDIDO!!!
+${LINK_PAINEL_MOTOBOY}`);
       botoesAviso = `
         <button class="botaoLaranja" onclick="enviarAvisoManual('${doc.id}')">🔔 ENVIAR AVISO PUSH</button>
         <a target="_blank" href="https://api.whatsapp.com/send?text=${mensagemGrupo}">
@@ -185,7 +190,7 @@ db.collection("usuarios").where("tipo","==","motoboy").onSnapshot(snap=>{
     <div class="pedido">
       <p><strong>Nome: </strong>${mb.nome || "Sem nome cadastrado"}</p>
       <p><strong>Whatsapp: </strong>${numeroZap || "Número não cadastrado ainda!"}</p>
-      ${numeroZap !== "" ? `<a target="_blank" href="https://wa.me/${numeroZap}?text=🚨 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!! Acesse o painel do motoboy para aceitar!"><button class="botaoWhatsapp">💬 AVISAR NO WHATSAPP</button></a>` : ""}
+      ${numeroZap !== "" ? `<a target="_blank" href="https://wa.me/${numeroZap}?text=🚨 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!! Acesse o painel do motoboy para aceitar! ${LINK_PAINEL_MOTOBOY}"><button class="botaoWhatsapp">💬 AVISAR NO WHATSAPP</button></a>` : ""}
     </div>
     `;
   })
