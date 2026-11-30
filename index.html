@@ -69,7 +69,6 @@
 
 <script>
 const TAXA_DA_EMPRESA = 0.20;
-const FCM_SERVER_KEY = "COLOQUE_A_SUA_CHAVE_SERVIDOR_AQUI";
 const LINK_LOGIN = "https://roberthsilva20.github.io/motoflash/index.html";
 
 const firebaseConfig = {
@@ -133,6 +132,9 @@ async function carregarGanhosMensais(){
     const m = doc.data();
     htmlHistorico += `<div class="pedido"><p><strong>${m.mesAno}</strong> → Valor fechado: R$ ${m.valorFechado.toFixed(2).replace(".",",")}</p></div>`;
   })
+  if(htmlHistorico === ""){
+    htmlHistorico = "<p>Ainda NÃO existe nenhum mês fechado!</p>";
+  }
   document.getElementById("historicoMeses").innerHTML = htmlHistorico;
 }
 
@@ -237,7 +239,6 @@ db.collection("pedidos").onSnapshot(snap=>{
 ✅ CLIQUE NO LINK ABAIXO E ACEITE O PEDIDO!!!
 ${LINK_LOGIN}`);
       botoesAviso = `
-        <button class="botaoLaranja" onclick="enviarAvisoManual('${item.id}')">🔔 ENVIAR AVISO PUSH</button>
         <a target="_blank" href="https://api.whatsapp.com/send?text=${mensagemGrupo}">
           <button style="width:100%;padding:10px;background:#25D366;color:white;border:none;border-radius:6px;font-weight:bold;margin-top:5px;">💬 ENVIAR ALERTA NO GRUPO WHATSAPP</button>
         </a>
@@ -308,31 +309,6 @@ async function confirmarPix(idPedido){
     avisoNotificacaoEnviado: false
   });
   alert("PIX CONFIRMADO! Agora vá no histórico e clique nos botões para avisar os motoboys!");
-}
-
-async function enviarAvisoManual(idPedido){
-  const docPedido = await db.collection("pedidos").doc(idPedido).get();
-  const pedido = docPedido.data();
-  const listaUsuarios = await db.collection("usuarios").where("fcmToken", "!=", null).get();
-  listaUsuarios.forEach(async usuario => {
-    const token = usuario.data().fcmToken;
-    await fetch("https://fcm.googleapis.com/fcm/send",{
-      method:"POST",
-      headers:{
-        "Authorization": "key=" + FCM_SERVER_KEY,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        to: token,
-        notification:{
-          title: "🚨 NOVO PEDIDO NA MOTOFLASH!!!",
-          body: `Restaurante: ${pedido.restauranteNome || ""}, valor: R$ ${Number(pedido.valorTotal).toFixed(2).replace(".",",")}`
-        }
-      })
-    })
-  })
-  await db.collection("pedidos").doc(idPedido).update({avisoNotificacaoEnviado:true});
-  alert("✅ Aviso enviado para os motoboys!");
 }
 
 async function marcarPago(idMotoboy){
