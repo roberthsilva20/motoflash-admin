@@ -116,7 +116,7 @@ async function carregarGanhosMensais(){
   let totalMesAtual = 0;
   snapPedidos.forEach(doc=>{
     const d = doc.data();
-    if(!d.jaFechadoMes){
+    if(d.jaFechadoMes !== true){
       totalMesAtual += Number(d.valorTotal) * TAXA_DA_EMPRESA;
     }
   })
@@ -138,11 +138,15 @@ async function carregarGanhosMensais(){
 
 async function fecharMes(){
   if(!confirm("⚠️ ATENÇÃO!!! Você vai FECHAR O MÊS ATUAL! Os pedidos NÃO SERÃO APAGADOS, mas não vão mais somar no próximo mês! Tem certeza?")) return;
-  const snapPedidos = await db.collection("pedidos").where("status","==","entregue").where("jaFechadoMes","==",false).get();
+  const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
   let valorTotalFechamento = 0;
+  let quantidadePedidosAtualizados = 0;
   snapPedidos.forEach(doc=>{
     const d = doc.data();
-    valorTotalFechamento += Number(d.valorTotal) * TAXA_DA_EMPRESA;
+    if(d.jaFechadoMes !== true){
+      valorTotalFechamento += Number(d.valorTotal) * TAXA_DA_EMPRESA;
+      quantidadePedidosAtualizados++;
+    }
   })
   const dataHoje = new Date();
   const nomeMesAno = dataHoje.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -151,10 +155,13 @@ async function fecharMes(){
     valorFechado: valorTotalFechamento,
     dataFechamento: firebase.firestore.FieldValue.serverTimestamp()
   })
-  snapPedidos.forEach(async (docPedido)=>{
-    await docPedido.ref.update({ jaFechadoMes: true });
-  })
-  alert(`✅ MÊS FECHADO COM SUCESSO! Valor fechado: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}`);
+  for (const docPedido of snapPedidos.docs) {
+    const dadosPedido = docPedido.data();
+    if(dadosPedido.jaFechadoMes !== true){
+      await docPedido.ref.update({ jaFechadoMes: true });
+    }
+  }
+  alert(`✅ MÊS FECHADO COM SUCESSO!\nValor fechado: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}\nQuantidade de pedidos marcados como fechado: ${quantidadePedidosAtualizados}`);
   carregarGanhosMensais();
 }
 
@@ -324,24 +331,18 @@ async function enviarAvisoManual(idPedido){
       })
     })
   })
-  await db.collection("pedidos").doc(idPedido).update({avisoNotificacaoEnviado: true});
-  alert("✅ AVISO ENVIADO PARA OS MOTOBOYS!!!");
+  await db.collection("pedidos").doc(idPedido).update({avisoNotificacaoEnviado:true});
+  alert("✅ Aviso enviado para os motoboys!");
 }
 
-async function marcarPago(uidMotoboy){
-  if(!confirm("Tem CERTEZA que já pagou TODO o saldo desse motoboy?")) return;
-  const snap = await db.collection("pedidos")
-    .where("idMotoboy","==",uidMotoboy)
-    .where("status","==","entregue")
-    .where("pagoParaMotoboy","==",false)
-    .get();
-  let contador = 0;
-  snap.forEach(async (doc)=>{
+async function marcarPago(idMotoboy){
+  const snapPedidos = await db.collection("pedidos").where("idMotoboy","==",idMotoboy).where("status","==","entregue").where("pagoParaMotoboy","==",false).get();
+  for(const doc of snapPedidos.docs){
     await doc.ref.update({pagoParaMotoboy:true});
-    contador++;
-  })
-  alert(`✅ FORAM ATUALIZADOS ${contador} pedidos! O saldo vai sumir automaticamente da lista!`);
+  }
+  alert("✅ Todos os pedidos desse motoboy foram marcados como PAGO!");
 }
+
 </script>
 </body>
 </html>
