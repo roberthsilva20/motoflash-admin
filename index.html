@@ -31,11 +31,11 @@
 <div class="caixa">
   <h2>🏍️ Painel do Dono</h2>
   <div class="botoesAbas">
-    <button class="botaoAba botaoAbaAtivo" onclick="trocarAba('pix')">⏳ PIX</button>
-    <button class="botaoAba" onclick="trocarAba('historico')">📜 Histórico Pedidos</button>
-    <button class="botaoAba" onclick="trocarAba('meusGanhos')">💰 Meus Ganhos</button>
-    <button class="botaoAba" onclick="trocarAba('motoboysSaldo')">💸 Saldo Motoboys</button>
-    <button class="botaoAba" onclick="trocarAba('listaZap')">📱 Motoboys Zap</button>
+    <button class="botaoAba botaoAbaAtivo" onclick="trocarAba(event, 'pix')">⏳ PIX</button>
+    <button class="botaoAba" onclick="trocarAba(event, 'historico')">📜 Histórico Pedidos</button>
+    <button class="botaoAba" onclick="trocarAba(event, 'meusGanhos')">💰 Meus Ganhos</button>
+    <button class="botaoAba" onclick="trocarAba(event, 'motoboysSaldo')">💸 Saldo Motoboys</button>
+    <button class="botaoAba" onclick="trocarAba(event, 'listaZap')">📱 Motoboys Zap</button>
   </div>
 
   <div id="abaPix" class="aba abaAtiva">
@@ -88,25 +88,21 @@ function formatarDataHora(timestamp){
   return data.toLocaleString('pt-BR');
 }
 
-function trocarAba(nomeAba){
+function trocarAba(event, nomeAba){
   document.querySelectorAll(".aba").forEach(el=>el.classList.remove("abaAtiva"));
   document.querySelectorAll(".botaoAba").forEach(el=>el.classList.remove("botaoAbaAtivo"));
+  event.target.classList.add("botaoAbaAtivo");
   if(nomeAba === "pix"){
     document.getElementById("abaPix").classList.add("abaAtiva");
-    event.target.classList.add("botaoAbaAtivo");
   }else if(nomeAba === "historico"){
     document.getElementById("abaHistorico").classList.add("abaAtiva");
-    event.target.classList.add("botaoAbaAtivo");
   }else if(nomeAba === "meusGanhos"){
     document.getElementById("abaMeusGanhos").classList.add("abaAtiva");
-    event.target.classList.add("botaoAbaAtivo");
     carregarGanhosMensais();
   }else if(nomeAba === "motoboysSaldo"){
     document.getElementById("abaMotoboysSaldo").classList.add("abaAtiva");
-    event.target.classList.add("botaoAbaAtivo");
   }else if(nomeAba === "listaZap"){
     document.getElementById("abaListaZap").classList.add("abaAtiva");
-    event.target.classList.add("botaoAbaAtivo");
   }
 }
 
