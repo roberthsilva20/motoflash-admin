@@ -193,6 +193,7 @@ ${LINK_PAINEL_MOTOBOY}`);
       ${linhaMotoboy}
       <p><strong>Endereço da entrega:</strong> ${enderecoEntrega}</p>
       <p><strong>Valor para motoboy:</strong> R$ ${valorMotoboy.toFixed(2).replace(".",",")}</p>
+      <p><strong>Já pago?:</strong> ${d.pagoParaMotoboy === true ? "✅ SIM" : "❌ NÃO"}</p>
       ${botoesAviso}
     </div>
     `;
@@ -214,11 +215,11 @@ db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
   `;
 })
 
-db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy","==",false).onSnapshot(snap=>{
+db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
   let saldos = {};
   snap.forEach(doc=>{
     const d = doc.data();
-    if(d.idMotoboy){
+    if(d.idMotoboy && d.pagoParaMotoboy === false){
       if(!saldos[d.idMotoboy]) saldos[d.idMotoboy] = {nome:d.motoboyNome || d.idMotoboy, valor:0};
       const valorMotoboy = Number(d.valorTotal) - (Number(d.valorTotal)*TAXA_DA_EMPRESA);
       saldos[d.idMotoboy].valor += valorMotoboy;
@@ -290,11 +291,17 @@ async function enviarAvisoManual(idPedido){
 
 async function marcarPago(uidMotoboy){
   if(!confirm("Tem CERTEZA que já pagou TODO o saldo desse motoboy?")) return;
-  const snap = await db.collection("pedidos").where("idMotoboy","==",uidMotoboy).where("status","==","entregue").where("pagoParaMotoboy","==",false).get();
+  const snap = await db.collection("pedidos")
+    .where("idMotoboy","==",uidMotoboy)
+    .where("status","==","entregue")
+    .where("pagoParaMotoboy","==",false)
+    .get();
+  let contador = 0;
   snap.forEach(async (doc)=>{
     await doc.ref.update({pagoParaMotoboy:true});
+    contador++;
   })
-  alert("✅ TODOS os pedidos desse motoboy foram marcados como PAGO! O saldo foi zerado!");
+  alert(`✅ FORAM ATUALIZADOS ${contador} pedidos! O saldo vai sumir automaticamente da lista!`);
 }
 </script>
 </body>
