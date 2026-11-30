@@ -18,6 +18,7 @@
     .botaoAzul{background:#007bff;color:white}
     .botaoLaranja{background:#ff9800;color:white}
     .botaoVermelho{background:#ff0000;color:white;font-weight:bold}
+    .botaoRoxo{background:#800080;color:white;font-weight:bold}
     .botaoWhatsapp{background:#25D366;color:white;font-weight:bold}
     .pedido{border:1px solid #ddd;padding:12px;border-radius:8px;margin:10px 0}
     .statusEntregue{background:#c3e6cb;color:#155724;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
@@ -51,7 +52,8 @@
   <div id="abaMeusGanhos" class="aba">
     <h3>💰 Meus Ganhos (20%)</h3>
     <div id="caixaMeusGanhos"></div>
-    <button class="botaoVermelho" onclick="fecharMes()">🔄 FECHAR MÊS E ZERAR O VALOR DO MÊS ATUAL</button>
+    <button class="botaoRoxo" onclick="salvarHistoricoFechamento()">💜 SALVAR FECHAMENTO NO HISTÓRICO</button>
+    <button class="botaoVermelho" onclick="marcarPedidosComoFechado()">🔴 MARCAR PEDIDOS COMO FECHADO (ZERAR VALOR)</button>
     <h3 style="margin-top:25px">📜 Histórico dos meses já fechados</h3>
     <div id="historicoMeses"></div>
   </div>
@@ -134,28 +136,30 @@ async function carregarGanhosMensais(){
   document.getElementById("historicoMeses").innerHTML = htmlHistorico;
 }
 
-async function fecharMes(){
-  if(!confirm("⚠️ ATENÇÃO!!! Você vai FECHAR O MÊS ATUAL! Tem certeza?")) return;
+async function salvarHistoricoFechamento(){
   const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
   let valorTotalFechamento = 0;
-  let quantidadePedidosAtualizados = 0;
-
   snapPedidos.forEach(doc=>{
     const d = doc.data();
     if(d.jaFechadoMes !== true){
       valorTotalFechamento += Number(d.valorTotal) * TAXA_DA_EMPRESA;
     }
   })
-
   const dataHoje = new Date();
   const nomeMesAno = dataHoje.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-
   await db.collection("fechamentoMensal").add({
     mesAno: nomeMesAno,
     valorFechado: valorTotalFechamento,
     dataFechamento: firebase.firestore.FieldValue.serverTimestamp()
   })
+  alert(`✅ HISTÓRICO SALVO!\nMês: ${nomeMesAno}\nValor: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}`);
+  carregarGanhosMensais();
+}
 
+async function marcarPedidosComoFechado(){
+  if(!confirm("⚠️ ATENÇÃO!!! Vai marcar todos os pedidos entregues como fechado, para zerar o valor mensal! Tem certeza?")) return;
+  const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
+  let quantidadePedidosAtualizados = 0;
   for (const doc of snapPedidos.docs) {
     const d = doc.data();
     if(d.jaFechadoMes !== true){
@@ -163,8 +167,7 @@ async function fecharMes(){
       quantidadePedidosAtualizados++;
     }
   }
-
-  alert(`✅ CONCLUIDO!\nValor salvo no histórico: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}\nQuantidade de pedidos marcados como fechado: ${quantidadePedidosAtualizados}`);
+  alert(`✅ PEDIDOS MARCADOS!\nQuantidade: ${quantidadePedidosAtualizados}`);
   carregarGanhosMensais();
 }
 
