@@ -106,7 +106,7 @@ function trocarAba(nomeAba){
   }
 }
 
-db.collection("pedidos").where("status","==","aguardando-aprovacao").orderBy("dataCriacao","desc").onSnapshot(snap=>{
+db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
   let htmlPix = "";
   snap.forEach(doc=>{
     const d = doc.data();
@@ -129,7 +129,7 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").orderBy("da
   document.getElementById("listaPix").innerHTML = htmlPix;
 })
 
-db.collection("pedidos").orderBy("dataCriacao","desc").onSnapshot(snap=>{
+db.collection("pedidos").onSnapshot(snap=>{
   let htmlHistorico = "";
   snap.forEach(doc=>{
     const d = doc.data();
@@ -182,7 +182,7 @@ ${LINK_PAINEL_MOTOBOY}`);
   document.getElementById("listaHistorico").innerHTML = htmlHistorico;
 })
 
-db.collection("pedidos").where("status","==","entregue").orderBy("dataCriacao","desc").onSnapshot(snap=>{
+db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
   let totalGanhos = 0;
   snap.forEach(doc=>{
     const d = doc.data();
@@ -196,7 +196,7 @@ db.collection("pedidos").where("status","==","entregue").orderBy("dataCriacao","
   `;
 })
 
-db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy","==",false).orderBy("dataCriacao","desc").onSnapshot(snap=>{
+db.collection("pedidos").where("status","==","entregue").where("pagoParaMotoboy","==",false).onSnapshot(snap=>{
   let saldos = {};
   snap.forEach(doc=>{
     const d = doc.data();
