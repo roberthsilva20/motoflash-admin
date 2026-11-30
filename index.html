@@ -156,15 +156,13 @@ async function fecharMes(){
     dataFechamento: firebase.firestore.FieldValue.serverTimestamp()
   })
 
-  const batch = db.batch();
-  snapPedidos.forEach(doc=>{
+  for (const doc of snapPedidos.docs) {
     const d = doc.data();
     if(d.jaFechadoMes !== true){
-      batch.update(doc.ref, { jaFechadoMes: true });
+      await doc.ref.update({ jaFechadoMes: true });
       quantidadePedidosAtualizados++;
     }
-  })
-  await batch.commit();
+  }
 
   alert(`✅ CONCLUIDO!\nValor salvo no histórico: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}\nQuantidade de pedidos marcados como fechado: ${quantidadePedidosAtualizados}`);
   carregarGanhosMensais();
