@@ -107,9 +107,18 @@ function trocarAba(nomeAba){
 }
 
 db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
-  let htmlPix = "";
+  let listaPedidos = [];
   snap.forEach(doc=>{
-    const d = doc.data();
+    listaPedidos.push({id: doc.id, dados: doc.data()});
+  })
+  listaPedidos.sort((a,b)=>{
+    const dataA = a.dados.dataCriacao ? a.dados.dataCriacao.toDate().getTime() : 0;
+    const dataB = b.dados.dataCriacao ? b.dados.dataCriacao.toDate().getTime() : 0;
+    return dataB - dataA;
+  })
+  let htmlPix = "";
+  listaPedidos.forEach(item=>{
+    const d = item.dados;
     const valorEmpresa = Number(d.valorTotal) * TAXA_DA_EMPRESA;
     const valorMotoboy = Number(d.valorTotal) - valorEmpresa;
     const enderecoEntrega = d.endereco || d.enderecoDestino || "Endereço não preenchido pelo restaurante";
@@ -121,7 +130,7 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
       <p>Valor Pedido: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")}</p>
       <p>✅ Seu lucro: R$ ${valorEmpresa.toFixed(2).replace(".",",")}</p>
       <p>🏍️ Valor para motoboy: R$ ${valorMotoboy.toFixed(2).replace(".",",")}</p>
-      <button class="botaoVerde" onclick="confirmarPix('${doc.id}')">✅ Confirmar PIX</button>
+      <button class="botaoVerde" onclick="confirmarPix('${item.id}')">✅ Confirmar PIX</button>
     </div>
     `;
   })
@@ -130,9 +139,18 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
 })
 
 db.collection("pedidos").onSnapshot(snap=>{
-  let htmlHistorico = "";
+  let listaPedidos = [];
   snap.forEach(doc=>{
-    const d = doc.data();
+    listaPedidos.push({id: doc.id, dados: doc.data()});
+  })
+  listaPedidos.sort((a,b)=>{
+    const dataA = a.dados.dataCriacao ? a.dados.dataCriacao.toDate().getTime() : 0;
+    const dataB = b.dados.dataCriacao ? b.dados.dataCriacao.toDate().getTime() : 0;
+    return dataB - dataA;
+  })
+  let htmlHistorico = "";
+  listaPedidos.forEach(item=>{
+    const d = item.dados;
     const valorMotoboy = Number(d.valorTotal) - (Number(d.valorTotal)*TAXA_DA_EMPRESA);
     const enderecoEntrega = d.endereco || d.enderecoDestino || "Endereço não preenchido pelo restaurante";
     let textoStatus = "";
@@ -160,7 +178,7 @@ db.collection("pedidos").onSnapshot(snap=>{
 ✅ CLIQUE NO LINK ABAIXO E ACEITE O PEDIDO!!!
 ${LINK_PAINEL_MOTOBOY}`);
       botoesAviso = `
-        <button class="botaoLaranja" onclick="enviarAvisoManual('${doc.id}')">🔔 ENVIAR AVISO PUSH</button>
+        <button class="botaoLaranja" onclick="enviarAvisoManual('${item.id}')">🔔 ENVIAR AVISO PUSH</button>
         <a target="_blank" href="https://api.whatsapp.com/send?text=${mensagemGrupo}">
           <button style="width:100%;padding:10px;background:#25D366;color:white;border:none;border-radius:6px;font-weight:bold;margin-top:5px;">💬 ENVIAR ALERTA NO GRUPO WHATSAPP</button>
         </a>
