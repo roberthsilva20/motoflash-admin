@@ -135,7 +135,7 @@ async function carregarGanhosMensais(){
 }
 
 async function fecharMes(){
-  if(!confirm("⚠️ ATENÇÃO!!! Você vai FECHAR O MÊS ATUAL! Os pedidos NÃO SERÃO APAGADOS, mas não vão mais somar no próximo mês! Tem certeza?")) return;
+  if(!confirm("⚠️ ATENÇÃO!!! Você vai FECHAR O MÊS ATUAL! Tem certeza?")) return;
   const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
   let valorTotalFechamento = 0;
   let quantidadePedidosAtualizados = 0;
@@ -156,15 +156,17 @@ async function fecharMes(){
     dataFechamento: firebase.firestore.FieldValue.serverTimestamp()
   })
 
-  for (const docPedido of snapPedidos.docs) {
-    const dadosPedido = docPedido.data();
-    if(dadosPedido.jaFechadoMes !== true){
-      await docPedido.ref.update({ jaFechadoMes: true });
+  const batch = db.batch();
+  snapPedidos.forEach(doc=>{
+    const d = doc.data();
+    if(d.jaFechadoMes !== true){
+      batch.update(doc.ref, { jaFechadoMes: true });
       quantidadePedidosAtualizados++;
     }
-  }
+  })
+  await batch.commit();
 
-  alert(`✅ MÊS FECHADO!\nValor fechado: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}\nPedidos marcados: ${quantidadePedidosAtualizados}`);
+  alert(`✅ CONCLUIDO!\nValor salvo no histórico: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}\nQuantidade de pedidos marcados como fechado: ${quantidadePedidosAtualizados}`);
   carregarGanhosMensais();
 }
 
@@ -320,6 +322,7 @@ async function marcarPago(idMotoboy){
   alert("✅ Todos os pedidos desse motoboy foram marcados como PAGO!");
 }
 
+carregarGanhosMensais();
 </script>
 </body>
 </html>
