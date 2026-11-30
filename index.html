@@ -137,38 +137,46 @@ async function carregarGanhosMensais(){
 }
 
 async function salvarHistoricoFechamento(){
-  const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
-  let valorTotalFechamento = 0;
-  snapPedidos.forEach(doc=>{
-    const d = doc.data();
-    if(d.jaFechadoMes !== true){
-      valorTotalFechamento += Number(d.valorTotal) * TAXA_DA_EMPRESA;
-    }
-  })
-  const dataHoje = new Date();
-  const nomeMesAno = dataHoje.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  await db.collection("fechamentoMensal").add({
-    mesAno: nomeMesAno,
-    valorFechado: valorTotalFechamento,
-    dataFechamento: firebase.firestore.FieldValue.serverTimestamp()
-  })
-  alert(`✅ HISTÓRICO SALVO!\nMês: ${nomeMesAno}\nValor: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}`);
-  carregarGanhosMensais();
+  try{
+    const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
+    let valorTotalFechamento = 0;
+    snapPedidos.forEach(doc=>{
+      const d = doc.data();
+      if(d.jaFechadoMes !== true){
+        valorTotalFechamento += Number(d.valorTotal) * TAXA_DA_EMPRESA;
+      }
+    })
+    const dataHoje = new Date();
+    const nomeMesAno = dataHoje.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    await db.collection("fechamentoMensal").add({
+      mesAno: nomeMesAno,
+      valorFechado: valorTotalFechamento,
+      dataFechamento: firebase.firestore.FieldValue.serverTimestamp()
+    })
+    alert(`✅ HISTÓRICO SALVO COM SUCESSO!\nMês: ${nomeMesAno}\nValor salvo: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}`);
+    carregarGanhosMensais();
+  }catch(erro){
+    alert(`❌ DEU ERRO AO SALVAR O HISTÓRICO!\nMensagem do erro: ${erro.message}`);
+  }
 }
 
 async function marcarPedidosComoFechado(){
   if(!confirm("⚠️ ATENÇÃO!!! Vai marcar todos os pedidos entregues como fechado, para zerar o valor mensal! Tem certeza?")) return;
-  const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
-  let quantidadePedidosAtualizados = 0;
-  for (const doc of snapPedidos.docs) {
-    const d = doc.data();
-    if(d.jaFechadoMes !== true){
-      await doc.ref.update({ jaFechadoMes: true });
-      quantidadePedidosAtualizados++;
+  try{
+    const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
+    let quantidadePedidosAtualizados = 0;
+    for (const doc of snapPedidos.docs) {
+      const d = doc.data();
+      if(d.jaFechadoMes !== true){
+        await doc.ref.update({ jaFechadoMes: true });
+        quantidadePedidosAtualizados++;
+      }
     }
+    alert(`✅ PEDIDOS MARCADOS!\nQuantidade: ${quantidadePedidosAtualizados}`);
+    carregarGanhosMensais();
+  }catch(erro){
+    alert(`❌ ERRO AO MARCAR PEDIDOS!\nMensagem do erro: ${erro.message}`);
   }
-  alert(`✅ PEDIDOS MARCADOS!\nQuantidade: ${quantidadePedidosAtualizados}`);
-  carregarGanhosMensais();
 }
 
 db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
