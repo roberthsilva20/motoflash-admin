@@ -21,7 +21,7 @@
     .pedido{border:1px solid #ddd;padding:12px;border-radius:8px;margin:10px 0}
     .statusEntregue{background:#c3e6cb;color:#155724;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
     .statusAceito{background:#fff3cd;color:#856404;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
-    .statusConfirmado{background:#cce5ff;color:#004085;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
+    .statusConfirmado{background:#cce5ff;color:#004085;padding:5px;display:inline-block;font-weight:bold}
     .aba{display:none}
     .abaAtiva{display:block}
   </style>
@@ -66,7 +66,7 @@
 <script>
 const TAXA_DA_EMPRESA = 0.20;
 const FCM_SERVER_KEY = "COLOQUE_A_SUA_CHAVE_SERVIDOR_AQUI";
-const LINK_PAINEL_MOTOBOY = "https://roberthsilva20.github.io/motoflash/painel.html";
+const LINK_LOGIN = "https://roberthsilva20.github.io/motoflash/index.html";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBD9qiDcnYQJDGn850KUkMpiBatuP0DWT8",
@@ -176,7 +176,7 @@ db.collection("pedidos").onSnapshot(snap=>{
 📍 Endereço da entrega: ${enderecoEntrega}
 💸 Valor: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")}
 ✅ CLIQUE NO LINK ABAIXO E ACEITE O PEDIDO!!!
-${LINK_PAINEL_MOTOBOY}`);
+${LINK_LOGIN}`);
       botoesAviso = `
         <button class="botaoLaranja" onclick="enviarAvisoManual('${item.id}')">🔔 ENVIAR AVISO PUSH</button>
         <a target="_blank" href="https://api.whatsapp.com/send?text=${mensagemGrupo}">
@@ -244,11 +244,12 @@ db.collection("usuarios").where("tipo","==","motoboy").onSnapshot(snap=>{
   snap.forEach(doc=>{
     const mb = doc.data();
     const numeroZap = mb.numeroWhatsapp || "";
+    const mensagemIndividual = encodeURIComponent(`🚨 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!! Acesse o painel do motoboy para aceitar! ${LINK_LOGIN}`);
     htmlListaMotoboys += `
     <div class="pedido">
       <p><strong>Nome: </strong>${mb.nome || "Sem nome cadastrado"}</p>
       <p><strong>Whatsapp: </strong>${numeroZap || "Número não cadastrado ainda!"}</p>
-      ${numeroZap !== "" ? `<a target="_blank" href="https://wa.me/${numeroZap}?text=🚨 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!! Acesse o painel do motoboy para aceitar! ${LINK_PAINEL_MOTOBOY}"><button class="botaoWhatsapp">💬 AVISAR NO WHATSAPP</button></a>` : ""}
+      ${numeroZap !== "" ? `<a target="_blank" href="https://wa.me/${numeroZap}?text=${mensagemIndividual}"><button class="botaoWhatsapp">💬 AVISAR NO WHATSAPP</button></a>` : ""}
     </div>
     `;
   })
