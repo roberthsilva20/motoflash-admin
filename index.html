@@ -24,6 +24,7 @@
     .statusEntregue{background:#c3e6cb;color:#155724;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
     .statusAceito{background:#fff3cd;color:#856404;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
     .statusConfirmado{background:#cce5ff;color:#004085;padding:5px;display:inline-block;font-weight:bold}
+    .statusAguardandoAceite{background:#ffeeba;color:#724c00;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
     .aba{display:none}
     .abaAtiva{display:block}
   </style>
@@ -230,9 +231,9 @@ db.collection("pedidos").onSnapshot(snap=>{
     if(d.status === "entregue"){
       textoStatus = `<span class="statusEntregue">✅ ENTREGUE</span>`;
     }else if(d.status === "aceito"){
-      textoStatus = `<span class="statusAceito">⚠️ ACEITO</span>`;
+      textoStatus = `<span class="statusAceito">⚠️ ACEITO PELO MOTOBOY</span>`;
     }else if(d.status === "confirmado"){
-      textoStatus = `<span class="statusConfirmado">✔️ CONFIRMADO</span>`;
+      textoStatus = `<span class="statusAguardandoAceite">🟡 LIBERADO, AGUARDANDO MOTOBOY ACEITAR</span>`;
     }else{
       textoStatus = `<span>${d.status}</span>`;
     }
@@ -320,7 +321,7 @@ async function confirmarPix(idPedido){
     status:"confirmado",
     avisoNotificacaoEnviado: false
   });
-  alert("PIX CONFIRMADO! Agora vá no histórico e clique nos botões para avisar os motoboys!");
+  alert("PIX CONFIRMADO! Pedido LIBERADO para os motoboys aceitarem! Agora vá no histórico e clique nos botões para avisar os motoboys!");
 }
 
 async function marcarPago(idMotoboy){
