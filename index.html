@@ -123,7 +123,7 @@ function copiarChavePix(textoChave){
 async function marcarSaqueComoPago(idDocumentoSaque){
   if(!confirm("✅ Você já realizou o pagamento para esse motoboy?")) return;
   await db.collection("solicitacoesSaque").doc(idDocumentoSaque).update({
-    statusSaque: "efetuado"
+    statusSaque: "pago"
   })
   alert("✅ SOLICITAÇÃO DE SAQUE MARCADA COMO PAGO!");
 }
