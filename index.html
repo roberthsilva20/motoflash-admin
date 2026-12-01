@@ -34,12 +34,12 @@
 <div class="caixa">
   <h2>🏍️ Painel do Dono</h2>
   <div class="botoesAbas">
-    <button class="botaoAba botaoAbaAtivo" onclick="trocarAba('abaPix')">⏳ PIX</button>
-    <button class="botaoAba" onclick="trocarAba('abaHistorico')">📜 Histórico Pedidos</button>
-    <button class="botaoAba" onclick="trocarAba('abaMeusGanhos')">💰 Meus Ganhos</button>
-    <button class="botaoAba" onclick="trocarAba('abaMotoboysSaldo')">💸 Saldo Motoboys</button>
-    <button class="botaoAba" onclick="trocarAba('abaSolicitacoesSaque')">🟡 SAQUES PENDENTES</button>
-    <button class="botaoAba" onclick="trocarAba('abaListaZap')">📱 Motoboys Zap</button>
+    <button class="botaoAba botaoAbaAtivo" onclick="trocarAba(this,'abaPix')">⏳ PIX</button>
+    <button class="botaoAba" onclick="trocarAba(this,'abaHistorico')">📜 Histórico Pedidos</button>
+    <button class="botaoAba" onclick="trocarAba(this,'abaMeusGanhos')">💰 Meus Ganhos</button>
+    <button class="botaoAba" onclick="trocarAba(this,'abaMotoboysSaldo')">💸 Saldo Motoboys</button>
+    <button class="botaoAba" onclick="trocarAba(this,'abaSolicitacoesSaque')">🟡 SAQUES PENDENTES</button>
+    <button class="botaoAba" onclick="trocarAba(this,'abaListaZap')">📱 Motoboys Zap</button>
   </div>
 
   <div id="abaPix" class="aba abaAtiva">
@@ -92,19 +92,24 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 
+let listenerSaque = null;
+
 function formatarDataHora(timestamp){
   if(!timestamp) return "Sem data registrada";
   const data = timestamp.toDate();
   return data.toLocaleString('pt-BR');
 }
 
-function trocarAba(idAba){
+function trocarAba(botaoClicado, idAba){
   document.querySelectorAll(".aba").forEach(el=>el.classList.remove("abaAtiva"));
   document.querySelectorAll(".botaoAba").forEach(el=>el.classList.remove("botaoAbaAtivo"));
   document.getElementById(idAba).classList.add("abaAtiva");
-  event.target.classList.add("botaoAbaAtivo");
+  botaoClicado.classList.add("botaoAbaAtivo");
   if(idAba === "abaMeusGanhos"){
     carregarGanhosMensais();
+  }
+  if(idAba === "abaSolicitacoesSaque"){
+    carregarSaquesPendentes();
   }
 }
 
@@ -128,28 +133,32 @@ async function marcarSaqueComoPago(idDocumentoSaque){
   alert("✅ SOLICITAÇÃO DE SAQUE MARCADA COMO PAGO!");
 }
 
-db.collection("solicitacoesSaque").where("statusSaque","==","pendente").orderBy("dataSolicitacao","desc").onSnapshot(snap=>{
-  console.log("SAQUES: ", snap.docs);
-  let htmlSaque = "";
-  snap.forEach(doc=>{
-    const dadoSaque = doc.data();
-    htmlSaque += `
-    <div class="pedido">
-      <p><strong>🏍️ Nome do Motoboy:</strong> ${dadoSaque.nomeMotoboy}</p>
-      <p><strong>💸 Valor do saque:</strong> R$ ${dadoSaque.valorSolicitado.toFixed(2).replace(".",",")}</p>
-      <p><strong>👤 Nome completo do titular da conta:</strong> ${dadoSaque.nomeTitular}</p>
-      <p><strong>🔹 Tipo da chave PIX:</strong> ${dadoSaque.tipoChavePix}</p>
-      <p><strong>🔑 CHAVE PIX:</strong></p>
-      <div class="chavePixCopiar" onclick="copiarChavePix('${dadoSaque.chavePix}')">${dadoSaque.chavePix}</div>
-      <button class="botaoVerde" onclick="marcarSaqueComoPago('${doc.id}')">✅ MARCAR ESSE SAQUE COMO PAGO!</button>
-    </div>
-    `;
+function carregarSaquesPendentes(){
+  if(listenerSaque) listenerSaque();
+  listenerSaque = db.collection("solicitacoesSaque").where("statusSaque","==","pendente").orderBy("dataSolicitacao","desc").onSnapshot(snap=>{
+    console.log("SAQUES: ", snap.docs);
+    let htmlSaque = "";
+    snap.forEach(doc=>{
+      const dadoSaque = doc.data();
+      htmlSaque += `
+      <div class="pedido">
+        <p><strong>🏍️ Nome do Motoboy:</strong> ${dadoSaque.nomeMotoboy}</p>
+        <p><strong>💸 Valor do saque:</strong> R$ ${dadoSaque.valorSolicitado.toFixed(2).replace(".",",")}</p>
+        <p><strong>👤 Nome completo do titular da conta:</strong> ${dadoSaque.nomeTitular}</p>
+        <p><strong>🔹 Tipo da chave PIX:</strong> ${dadoSaque.tipoChavePix}</p>
+        <p><strong>🔑 CHAVE PIX:</strong></p>
+        <div class="chavePixCopiar" onclick="copiarChavePix('${dadoSaque.chavePix}')">${dadoSaque.chavePix}</div>
+        <button class="botaoVerde" onclick="marcarSaqueComoPago('${doc.id}')">✅ MARCAR ESSE SAQUE COMO PAGO!</button>
+      </div>
+      `;
+    })
+    if(snap.empty) htmlSaque = `<p>Não existe nenhuma solicitação de saque pendente!</p>`;
+    document.getElementById("listaSolicitacoesSaque").innerHTML = htmlSaque;
+  }, (erro) => {
+    console.error("ERRO SAQUES: ", erro);
+    alert("ERRO AO CARREGAR SAQUES: " + erro.message);
   })
-  if(snap.empty) htmlSaque = `<p>Não existe nenhuma solicitação de saque pendente!</p>`;
-  document.getElementById("listaSolicitacoesSaque").innerHTML = htmlSaque;
-}, (erro) => {
-  console.error("ERRO SAQUES: ", erro);
-})
+}
 
 async function carregarGanhosMensais(){
   const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
@@ -301,7 +310,6 @@ db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
 
 db.collection("usuarios").where("tipo","==","motoboy").onSnapshot(snap=>{
   console.log("MOTOBOYS: ", snap.docs);
-  // ORDENA AQUI NO JAVASCRIPT ENQUANTO CRIA O ÍNDICE NO FIRESTORE
   const listaOrdenada = snap.docs.sort((a,b)=>{
     const dataA = a.data().dataCadastro ? a.data().dataCadastro.seconds : 0;
     const dataB = b.data().dataCadastro ? b.data().dataCadastro.seconds : 0;
