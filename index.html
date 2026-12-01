@@ -135,20 +135,16 @@ async function marcarSaqueComoPago(idDocumentoSaque){
 
 function carregarSaquesPendentes(){
   if(listenerSaque) listenerSaque();
-  listenerSaque = db.collection("solicitacoesSaque").onSnapshot(snap=>{
-    const todosDocumentos = snap.docs.map(doc => ({
-      id: doc.id,
-      dados: doc.data()
-    }));
-    const apenasPendentes = todosDocumentos.filter(item => item.dados.statusSaque === "pendente");
-    apenasPendentes.sort((a,b)=>{
-      const dataA = a.dados.dataSolicitacao ? a.dados.dataSolicitacao.seconds : 0;
-      const dataB = b.dados.dataSolicitacao ? b.dados.dataSolicitacao.seconds : 0;
+  listenerSaque = db.collection("solicitacoesSaque").where("statusSaque","==","pendente").onSnapshot(snap=>{
+    const listaDocs = snap.docs;
+    listaDocs.sort((a,b)=>{
+      const dataA = a.data().dataSolicitacao ? a.data().dataSolicitacao.seconds : 0;
+      const dataB = b.data().dataSolicitacao ? b.data().dataSolicitacao.seconds : 0;
       return dataB - dataA;
     })
     let htmlSaque = "";
-    apenasPendentes.forEach(item=>{
-      const dadoSaque = item.dados;
+    listaDocs.forEach(doc=>{
+      const dadoSaque = doc.data();
       htmlSaque += `
       <div class="pedido">
         <p><strong>🏍️ Nome do Motoboy:</strong> ${dadoSaque.nomeMotoboy}</p>
@@ -157,11 +153,11 @@ function carregarSaquesPendentes(){
         <p><strong>🔹 Tipo da chave PIX:</strong> ${dadoSaque.tipoChavePix}</p>
         <p><strong>🔑 CHAVE PIX:</strong></p>
         <div class="chavePixCopiar" onclick="copiarChavePix('${dadoSaque.chavePix}')">${dadoSaque.chavePix}</div>
-        <button class="botaoVerde" onclick="marcarSaqueComoPago('${item.id}')">✅ MARCAR ESSE SAQUE COMO PAGO!</button>
+        <button class="botaoVerde" onclick="marcarSaqueComoPago('${doc.id}')">✅ MARCAR ESSE SAQUE COMO PAGO!</button>
       </div>
       `;
     })
-    if(apenasPendentes.length === 0) htmlSaque = `<p>Não existe nenhuma solicitação de saque pendente!</p>`;
+    if(listaDocs.length === 0) htmlSaque = `<p>Não existe nenhuma solicitação de saque pendente!</p>`;
     document.getElementById("listaSolicitacoesSaque").innerHTML = htmlSaque;
   }, (erro) => {
     console.error("ERRO SAQUES: ", erro);
@@ -344,4 +340,12 @@ db.collection("usuarios").where("tipo","==","motoboy").onSnapshot(snap=>{
     </div>
     `;
   })
-  if(htmlZap === "") htmlZap = "<p>Nenhum mot
+  if(htmlZap === "") htmlZap = "<p>Nenhum motoboy cadastrado!</p>";
+  document.getElementById("listaMotoboysZap").innerHTML = htmlZap;
+}, (erro) => {
+  console.error("ERRO NA LISTA MOTOBOYS: ", erro);
+  alert("ERRO: " + erro.message);
+})
+</script>
+</body>
+</html>
