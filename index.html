@@ -262,7 +262,8 @@ async function marcarPedidosComoFechado(){
   }
 }
 
-db.collection("pedidos").where("status","==","aguardando-aprovacao").orderBy("dataCriacao","desc").onSnapshot(snap=>{
+db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
+
   let htmlPix = "";
   snap.forEach(item=>{
     const d = item.data();
