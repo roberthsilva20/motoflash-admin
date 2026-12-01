@@ -124,14 +124,42 @@ function copiarChavePix(textoChave){
   navigator.clipboard.writeText(textoChave);
   alert("✅ CHAVE PIX COPIADA!!!");
 }
-
 async function marcarSaqueComoPago(idDocumentoSaque){
-  if(!confirm("✅ Você já realizou o pagamento para esse motoboy?")) return;
+  if(!confirm("✅ Você JÁ FEZ O PIX para esse motoboy?")) return;
+  const docSaque = await db.collection("solicitacoesSaque").doc(idDocumentoSaque).get();
+  const dadosSaque = docSaque.data();
+  const idMotoboyPagamento = dadosSaque.idMotoboy;
+
+  // Busca todos os pedidos entregues desse motoboy que ainda não foram pagos
+  const snapPedidosMotoboy = await db.collection("pedidos")
+    .where("idMotoboy", "==", idMotoboyPagamento)
+    .where("status", "==", "entregue")
+    .where("pagoParaMotoboy", "==", false)
+    .get();
+
+  // Marca cada pedido como pago
+  snapPedidosMotoboy.forEach(async (pedidoDoc) => {
+    await pedidoDoc.ref.update({
+      pagoParaMotoboy: true
+    })
+  })
+
+  // Salva o registro do pagamento
+  await db.collection("pagamentosRealizados").add({
+    idMotoboy: dadosSaque.idMotoboy,
+    nomeMotoboy: dadosSaque.nomeMotoboy,
+    valorPago: dadosSaque.valorSolicitado,
+    dataPagamento: firebase.firestore.FieldValue.serverTimestamp()
+  })
+
+  // Marca a solicitação de saque como concluída
   await db.collection("solicitacoesSaque").doc(idDocumentoSaque).update({
     statusSaque: "pago"
   })
-  alert("✅ SOLICITAÇÃO DE SAQUE MARCADA COMO PAGO!");
+
+  alert("✅ PAGAMENTO REGISTRADO! Agora atualize a página do motoboy para ver os valores atualizados!");
 }
+
 
 function carregarSaquesPendentes(){
   if(listenerSaque) listenerSaque();
