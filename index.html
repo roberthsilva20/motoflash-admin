@@ -93,7 +93,7 @@ firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 
 function formatarDataHora(timestamp){
-  if(!timestamp) return "Sem data registrada (pedido antigo)";
+  if(!timestamp) return "Sem data registrada";
   const data = timestamp.toDate();
   return data.toLocaleString('pt-BR');
 }
@@ -129,6 +129,7 @@ async function marcarSaqueComoPago(idDocumentoSaque){
 }
 
 db.collection("solicitacoesSaque").where("statusSaque","==","pendente").orderBy("dataSolicitacao","desc").onSnapshot(snap=>{
+  console.log("SAQUES: ", snap.docs);
   let htmlSaque = "";
   snap.forEach(doc=>{
     const dadoSaque = doc.data();
@@ -146,6 +147,8 @@ db.collection("solicitacoesSaque").where("statusSaque","==","pendente").orderBy(
   })
   if(snap.empty) htmlSaque = `<p>Não existe nenhuma solicitação de saque pendente!</p>`;
   document.getElementById("listaSolicitacoesSaque").innerHTML = htmlSaque;
+}, (erro) => {
+  console.error("ERRO SAQUES: ", erro);
 })
 
 async function carregarGanhosMensais(){
@@ -297,23 +300,38 @@ db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
 })
 
 db.collection("usuarios").where("tipo","==","motoboy").onSnapshot(snap=>{
-  let htmlZap = "";
-  snap.forEach(doc=>{
-    const u = doc.data();
-    if(u.whatsapp){
-      htmlZap += `
-      <div class="pedido">
-        <p><strong>Nome:</strong> ${u.nome}</p>
-        <p><strong>WhatsApp:</strong> ${u.whatsapp}</p>
-        <a target="_blank" href="https://api.whatsapp.com/send?phone=${u.whatsapp}&text=Olá ${u.nome}, temos um novo pedido disponível!">
-          <button class="botaoWhatsapp">CHAMAR NO WHATSAPP</button>
-        </a>
-      </div>
-      `;
-    }
+  console.log("MOTOBOYS: ", snap.docs);
+  // ORDENA AQUI NO JAVASCRIPT ENQUANTO CRIA O ÍNDICE NO FIRESTORE
+  const listaOrdenada = snap.docs.sort((a,b)=>{
+    const dataA = a.data().dataCadastro ? a.data().dataCadastro.seconds : 0;
+    const dataB = b.data().dataCadastro ? b.data().dataCadastro.seconds : 0;
+    return dataB - dataA;
   })
-  if(htmlZap === "") htmlZap = "<p>Nenhum motoboy cadastrado com WhatsApp!</p>";
+  let htmlZap = "";
+  listaOrdenada.forEach(doc=>{
+    const u = doc.data();
+    const numeroZapBruto = u.numeroWhatsapp || "";
+    const numeroLimpo = numeroZapBruto.replace(/\D/g,'');
+    let linkFinal = "#";
+    if(numeroLimpo.length > 0){
+      linkFinal = `https://wa.me/+55${numeroLimpo}?text=Olá ${u.nome}, temos um novo pedido disponível!`;
+    }
+    htmlZap += `
+    <div class="pedido">
+      <p><strong>Nome:</strong> ${u.nome}</p>
+      <p><strong>Data Cadastro:</strong> ${formatarDataHora(u.dataCadastro)}</p>
+      <p><strong>WhatsApp:</strong> ${numeroZapBruto}</p>
+      <a target="_blank" href="${linkFinal}">
+        <button class="botaoWhatsapp">CHAMAR NO WHATSAPP</button>
+      </a>
+    </div>
+    `;
+  })
+  if(htmlZap === "") htmlZap = "<p>Nenhum motoboy cadastrado!</p>";
   document.getElementById("listaMotoboysZap").innerHTML = htmlZap;
+}, (erro) => {
+  console.error("ERRO NA LISTA MOTOBOYS: ", erro);
+  alert("ERRO: " + erro.message);
 })
 </script>
 </body>
