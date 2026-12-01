@@ -25,6 +25,7 @@
     .statusAceito{background:#fff3cd;color:#856404;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
     .statusConfirmado{background:#cce5ff;color:#004085;padding:5px;display:inline-block;font-weight:bold}
     .statusAguardandoAceite{background:#ffeeba;color:#724c00;padding:5px;border-radius:5px;display:inline-block;font-weight:bold}
+    .chavePixCopiar{background:#e9ecef;padding:10px;border-radius:6px;cursor:pointer;font-weight:bold}
     .aba{display:none}
     .abaAtiva{display:block}
   </style>
@@ -33,11 +34,12 @@
 <div class="caixa">
   <h2>🏍️ Painel do Dono</h2>
   <div class="botoesAbas">
-    <button class="botaoAba botaoAbaAtivo" onclick="trocarAba(event, 'pix')">⏳ PIX</button>
-    <button class="botaoAba" onclick="trocarAba(event, 'historico')">📜 Histórico Pedidos</button>
-    <button class="botaoAba" onclick="trocarAba(event, 'meusGanhos')">💰 Meus Ganhos</button>
-    <button class="botaoAba" onclick="trocarAba(event, 'motoboysSaldo')">💸 Saldo Motoboys</button>
-    <button class="botaoAba" onclick="trocarAba(event, 'listaZap')">📱 Motoboys Zap</button>
+    <button class="botaoAba botaoAbaAtivo" onclick="trocarAba('abaPix')">⏳ PIX</button>
+    <button class="botaoAba" onclick="trocarAba('abaHistorico')">📜 Histórico Pedidos</button>
+    <button class="botaoAba" onclick="trocarAba('abaMeusGanhos')">💰 Meus Ganhos</button>
+    <button class="botaoAba" onclick="trocarAba('abaMotoboysSaldo')">💸 Saldo Motoboys</button>
+    <button class="botaoAba" onclick="trocarAba('abaSolicitacoesSaque')">🟡 SAQUES PENDENTES</button>
+    <button class="botaoAba" onclick="trocarAba('abaListaZap')">📱 Motoboys Zap</button>
   </div>
 
   <div id="abaPix" class="aba abaAtiva">
@@ -62,6 +64,11 @@
   <div id="abaMotoboysSaldo" class="aba">
     <h3>Saldo individual de cada motoboy</h3>
     <div id="listaSaldoMotoboys"></div>
+  </div>
+
+  <div id="abaSolicitacoesSaque" class="aba">
+    <h3>🟡 SOLICITAÇÕES DE SAQUE PENDENTES</h3>
+    <div id="listaSolicitacoesSaque"></div>
   </div>
 
   <div id="abaListaZap" class="aba">
@@ -91,23 +98,55 @@ function formatarDataHora(timestamp){
   return data.toLocaleString('pt-BR');
 }
 
-function trocarAba(event, nomeAba){
+function trocarAba(idAba){
   document.querySelectorAll(".aba").forEach(el=>el.classList.remove("abaAtiva"));
   document.querySelectorAll(".botaoAba").forEach(el=>el.classList.remove("botaoAbaAtivo"));
+  document.getElementById(idAba).classList.add("abaAtiva");
   event.target.classList.add("botaoAbaAtivo");
-  if(nomeAba === "pix"){
-    document.getElementById("abaPix").classList.add("abaAtiva");
-  }else if(nomeAba === "historico"){
-    document.getElementById("abaHistorico").classList.add("abaAtiva");
-  }else if(nomeAba === "meusGanhos"){
-    document.getElementById("abaMeusGanhos").classList.add("abaAtiva");
+  if(idAba === "abaMeusGanhos"){
     carregarGanhosMensais();
-  }else if(nomeAba === "motoboysSaldo"){
-    document.getElementById("abaMotoboysSaldo").classList.add("abaAtiva");
-  }else if(nomeAba === "listaZap"){
-    document.getElementById("abaListaZap").classList.add("abaAtiva");
   }
 }
+
+async function confirmarPix(idPedido){
+  await db.collection("pedidos").doc(idPedido).update({
+    status: "confirmado"
+  });
+  alert("✅ PIX CONFIRMADO, PEDIDO LIBERADO PARA OS MOTOBOYS!");
+}
+
+function copiarChavePix(textoChave){
+  navigator.clipboard.writeText(textoChave);
+  alert("✅ CHAVE PIX COPIADA!!!");
+}
+
+async function marcarSaqueComoPago(idDocumentoSaque){
+  if(!confirm("✅ Você já realizou o pagamento para esse motoboy?")) return;
+  await db.collection("solicitacoesSaque").doc(idDocumentoSaque).update({
+    statusSaque: "efetuado"
+  })
+  alert("✅ SOLICITAÇÃO DE SAQUE MARCADA COMO PAGO!");
+}
+
+db.collection("solicitacoesSaque").where("statusSaque","==","pendente").orderBy("dataSolicitacao","desc").onSnapshot(snap=>{
+  let htmlSaque = "";
+  snap.forEach(doc=>{
+    const dadoSaque = doc.data();
+    htmlSaque += `
+    <div class="pedido">
+      <p><strong>🏍️ Nome do Motoboy:</strong> ${dadoSaque.nomeMotoboy}</p>
+      <p><strong>💸 Valor do saque:</strong> R$ ${dadoSaque.valorSolicitado.toFixed(2).replace(".",",")}</p>
+      <p><strong>👤 Nome completo do titular da conta:</strong> ${dadoSaque.nomeTitular}</p>
+      <p><strong>🔹 Tipo da chave PIX:</strong> ${dadoSaque.tipoChavePix}</p>
+      <p><strong>🔑 CHAVE PIX:</strong></p>
+      <div class="chavePixCopiar" onclick="copiarChavePix('${dadoSaque.chavePix}')">${dadoSaque.chavePix}</div>
+      <button class="botaoVerde" onclick="marcarSaqueComoPago('${doc.id}')">✅ MARCAR ESSE SAQUE COMO PAGO!</button>
+    </div>
+    `;
+  })
+  if(snap.empty) htmlSaque = `<p>Não existe nenhuma solicitação de saque pendente!</p>`;
+  document.getElementById("listaSolicitacoesSaque").innerHTML = htmlSaque;
+})
 
 async function carregarGanhosMensais(){
   const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
@@ -121,7 +160,7 @@ async function carregarGanhosMensais(){
   document.getElementById("caixaMeusGanhos").innerHTML = `
     <div class="pedido">
       <h2 style="color:green">💵 TOTAL DO MÊS ATUAL: R$ ${totalMesAtual.toFixed(2).replace(".",",")}</h2>
-      <p>Somente pedidos entregues que AINDA NÃO foram fechados no mês!</p>
+      <p>Somente pedidos entregues que AINDA NÃO foram fechados!</p>
     </div>
   `;
 
@@ -131,9 +170,7 @@ async function carregarGanhosMensais(){
     const m = doc.data();
     htmlHistorico += `<div class="pedido"><p><strong>${m.mesAno}</strong> → Valor fechado: R$ ${m.valorFechado.toFixed(2).replace(".",",")}</p></div>`;
   })
-  if(htmlHistorico === ""){
-    htmlHistorico = "<p>Ainda NÃO existe nenhum mês fechado!</p>";
-  }
+  if(htmlHistorico === "") htmlHistorico = "<p>Ainda NÃO existe nenhum mês fechado!</p>";
   document.getElementById("historicoMeses").innerHTML = htmlHistorico;
 }
 
@@ -154,15 +191,15 @@ async function salvarHistoricoFechamento(){
       valorFechado: valorTotalFechamento,
       dataFechamento: firebase.firestore.FieldValue.serverTimestamp()
     })
-    alert(`✅ HISTÓRICO SALVO COM SUCESSO!\nMês: ${nomeMesAno}\nValor salvo: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}`);
+    alert(`✅ HISTÓRICO SALVO!\nMês: ${nomeMesAno}\nValor: R$ ${valorTotalFechamento.toFixed(2).replace(".",",")}`);
     carregarGanhosMensais();
   }catch(erro){
-    alert(`❌ DEU ERRO AO SALVAR O HISTÓRICO!\nMensagem do erro: ${erro.message}`);
+    alert(`❌ ERRO: ${erro.message}`);
   }
 }
 
 async function marcarPedidosComoFechado(){
-  if(!confirm("⚠️ ATENÇÃO!!! Vai marcar todos os pedidos entregues como fechado, para zerar o valor mensal! Tem certeza?")) return;
+  if(!confirm("⚠️ Vai marcar todos os pedidos entregues como fechado! Tem certeza?")) return;
   try{
     const snapPedidos = await db.collection("pedidos").where("status","==","entregue").get();
     let quantidadePedidosAtualizados = 0;
@@ -173,29 +210,20 @@ async function marcarPedidosComoFechado(){
         quantidadePedidosAtualizados++;
       }
     }
-    alert(`✅ PEDIDOS MARCADOS!\nQuantidade: ${quantidadePedidosAtualizados}`);
+    alert(`✅ PEDIDOS MARCADOS! Quantidade: ${quantidadePedidosAtualizados}`);
     carregarGanhosMensais();
   }catch(erro){
-    alert(`❌ ERRO AO MARCAR PEDIDOS!\nMensagem do erro: ${erro.message}`);
+    alert(`❌ ERRO: ${erro.message}`);
   }
 }
 
-db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
-  let listaPedidos = [];
-  snap.forEach(doc=>{
-    listaPedidos.push({id: doc.id, dados: doc.data()});
-  })
-  listaPedidos.sort((a,b)=>{
-    const dataA = a.dados.dataCriacao ? a.dados.dataCriacao.toDate().getTime() : 0;
-    const dataB = b.dados.dataCriacao ? b.dados.dataCriacao.toDate().getTime() : 0;
-    return dataB - dataA;
-  })
+db.collection("pedidos").where("status","==","aguardando-aprovacao").orderBy("dataCriacao","desc").onSnapshot(snap=>{
   let htmlPix = "";
-  listaPedidos.forEach(item=>{
-    const d = item.dados;
+  snap.forEach(item=>{
+    const d = item.data();
     const valorEmpresa = Number(d.valorTotal) * TAXA_DA_EMPRESA;
     const valorMotoboy = Number(d.valorTotal) - valorEmpresa;
-    const enderecoEntrega = d.endereco || d.enderecoDestino || "Endereço não preenchido pelo restaurante";
+    const enderecoEntrega = d.endereco || d.enderecoDestino || "Endereço não preenchido";
     htmlPix += `
     <div class="pedido">
       <p><strong>📅 Data e Hora:</strong> ${formatarDataHora(d.dataCriacao)}</p>
@@ -212,50 +240,23 @@ db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(
   document.getElementById("listaPix").innerHTML = htmlPix;
 })
 
-db.collection("pedidos").onSnapshot(snap=>{
-  let listaPedidos = [];
-  snap.forEach(doc=>{
-    listaPedidos.push({id: doc.id, dados: doc.data()});
-  })
-  listaPedidos.sort((a,b)=>{
-    const dataA = a.dados.dataCriacao ? a.dados.dataCriacao.toDate().getTime() : 0;
-    const dataB = b.dados.dataCriacao ? b.dados.dataCriacao.toDate().getTime() : 0;
-    return dataB - dataA;
-  })
+db.collection("pedidos").orderBy("dataCriacao","desc").onSnapshot(snap=>{
   let htmlHistorico = "";
-  listaPedidos.forEach(item=>{
-    const d = item.dados;
+  snap.forEach(item=>{
+    const d = item.data();
     const valorMotoboy = Number(d.valorTotal) - (Number(d.valorTotal)*TAXA_DA_EMPRESA);
-    const enderecoEntrega = d.endereco || d.enderecoDestino || "Endereço não preenchido pelo restaurante";
+    const enderecoEntrega = d.endereco || d.enderecoDestino || "Endereço não preenchido";
     let textoStatus = "";
-    if(d.status === "entregue"){
-      textoStatus = `<span class="statusEntregue">✅ ENTREGUE</span>`;
-    }else if(d.status === "aceito"){
-      textoStatus = `<span class="statusAceito">⚠️ ACEITO PELO MOTOBOY</span>`;
-    }else if(d.status === "confirmado"){
-      textoStatus = `<span class="statusAguardandoAceite">🟡 LIBERADO, AGUARDANDO MOTOBOY ACEITAR</span>`;
-    }else{
-      textoStatus = `<span>${d.status}</span>`;
-    }
+    if(d.status === "entregue") textoStatus = `<span class="statusEntregue">✅ ENTREGUE</span>`;
+    else if(d.status === "aceito") textoStatus = `<span class="statusAceito">⚠️ ACEITO PELO MOTOBOY</span>`;
+    else if(d.status === "confirmado") textoStatus = `<span class="statusConfirmado">🟡 LIBERADO</span>`;
+    else textoStatus = `<span>${d.status}</span>`;
 
-    let linhaMotoboy = "";
-    if(d.motoboyNome){
-      linhaMotoboy = `<p><strong>Motoboy que aceitou:</strong> ${d.motoboyNome}</p>`;
-    }
-
-    let botoesAviso = "";
+    let linhaMotoboy = d.motoboyNome ? `<p><strong>Motoboy:</strong> ${d.motoboyNome}</p>` : "";
+    let botaoZap = "";
     if(d.status === "confirmado" && !d.avisoNotificacaoEnviado){
-      const mensagemGrupo = encodeURIComponent(`🔴 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!!
-🍽️ Restaurante: ${d.restauranteNome || ""}
-📍 Endereço da entrega: ${enderecoEntrega}
-💸 Valor: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")}
-✅ CLIQUE NO LINK ABAIXO E ACEITE O PEDIDO!!!
-${LINK_LOGIN}`);
-      botoesAviso = `
-        <a target="_blank" href="https://api.whatsapp.com/send?text=${mensagemGrupo}">
-          <button style="width:100%;padding:10px;background:#25D366;color:white;border:none;border-radius:6px;font-weight:bold;margin-top:5px;">💬 ENVIAR ALERTA NO GRUPO WHATSAPP</button>
-        </a>
-      `;
+      const mensagem = encodeURIComponent(`🔴 NOVO PEDIDO!!! Restaurante: ${d.restauranteNome}, Endereço: ${enderecoEntrega}, Valor: R$ ${Number(d.valorTotal).toFixed(2).replace(".",",")}`);
+      botaoZap = `<a target="_blank" href="https://api.whatsapp.com/send?text=${mensagem}"><button class="botaoWhatsapp">ENVIAR ALERTA WHATSAPP</button></a>`;
     }
 
     htmlHistorico += `
@@ -266,8 +267,7 @@ ${LINK_LOGIN}`);
       ${linhaMotoboy}
       <p><strong>Endereço da entrega:</strong> ${enderecoEntrega}</p>
       <p><strong>Valor para motoboy:</strong> R$ ${valorMotoboy.toFixed(2).replace(".",",")}</p>
-      <p><strong>Já pago?:</strong> ${d.pagoParaMotoboy === true ? "✅ SIM" : "❌ NÃO"}</p>
-      ${botoesAviso}
+      ${botaoZap}
     </div>
     `;
   })
@@ -280,8 +280,7 @@ db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
     const d = doc.data();
     if(d.idMotoboy && d.pagoParaMotoboy === false){
       if(!saldos[d.idMotoboy]) saldos[d.idMotoboy] = {nome:d.motoboyNome || d.idMotoboy, valor:0};
-      const valorMotoboy = Number(d.valorTotal) - (Number(d.valorTotal)*TAXA_DA_EMPRESA);
-      saldos[d.idMotoboy].valor += valorMotoboy;
+      saldos[d.idMotoboy].valor += Number(d.valorTotal) - (Number(d.valorTotal)*TAXA_DA_EMPRESA);
     }
   })
   let htmlSaldo = "";
@@ -289,8 +288,7 @@ db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
     htmlSaldo += `
     <div class="pedido">
       <p><strong>Motoboy:</strong> ${saldos[uidMb].nome}</p>
-      <p><strong>Valor que você deve pagar:</strong> R$ ${saldos[uidMb].valor.toFixed(2).replace(".",",")}</p>
-      <button class="botaoAzul" onclick="marcarPago('${uidMb}')">✅ MARCAR COMO PAGO E ZERAR</button>
+      <p><strong>Valor a pagar:</strong> R$ ${saldos[uidMb].valor.toFixed(2).replace(".",",")}</p>
     </div>
     `;
   }
@@ -299,40 +297,24 @@ db.collection("pedidos").where("status","==","entregue").onSnapshot(snap=>{
 })
 
 db.collection("usuarios").where("tipo","==","motoboy").onSnapshot(snap=>{
-  let htmlListaMotoboys = "";
+  let htmlZap = "";
   snap.forEach(doc=>{
-    const mb = doc.data();
-    const numeroZap = mb.numeroWhatsapp || "";
-    const mensagemIndividual = encodeURIComponent(`🚨 NOVO PEDIDO DISPONÍVEL NA MOTOFLASH!!! Acesse o painel do motoboy para aceitar! ${LINK_LOGIN}`);
-    htmlListaMotoboys += `
-    <div class="pedido">
-      <p><strong>Nome: </strong>${mb.nome || "Sem nome cadastrado"}</p>
-      <p><strong>Whatsapp: </strong>${numeroZap || "Número não cadastrado ainda!"}</p>
-      ${numeroZap !== "" ? `<a target="_blank" href="https://wa.me/${numeroZap}?text=${mensagemIndividual}"><button class="botaoWhatsapp">💬 AVISAR NO WHATSAPP</button></a>` : ""}
-    </div>
-    `;
+    const u = doc.data();
+    if(u.whatsapp){
+      htmlZap += `
+      <div class="pedido">
+        <p><strong>Nome:</strong> ${u.nome}</p>
+        <p><strong>WhatsApp:</strong> ${u.whatsapp}</p>
+        <a target="_blank" href="https://api.whatsapp.com/send?phone=${u.whatsapp}&text=Olá ${u.nome}, temos um novo pedido disponível!">
+          <button class="botaoWhatsapp">CHAMAR NO WHATSAPP</button>
+        </a>
+      </div>
+      `;
+    }
   })
-  if(htmlListaMotoboys === "") htmlListaMotoboys = "<p>Ainda não tem motoboys cadastrados!</p>";
-  document.getElementById("listaMotoboysZap").innerHTML = htmlListaMotoboys;
+  if(htmlZap === "") htmlZap = "<p>Nenhum motoboy cadastrado com WhatsApp!</p>";
+  document.getElementById("listaMotoboysZap").innerHTML = htmlZap;
 })
-
-async function confirmarPix(idPedido){
-  await db.collection("pedidos").doc(idPedido).update({
-    status:"confirmado",
-    avisoNotificacaoEnviado: false
-  });
-  alert("PIX CONFIRMADO! Pedido LIBERADO para os motoboys aceitarem! Agora vá no histórico e clique nos botões para avisar os motoboys!");
-}
-
-async function marcarPago(idMotoboy){
-  const snapPedidos = await db.collection("pedidos").where("idMotoboy","==",idMotoboy).where("status","==","entregue").where("pagoParaMotoboy","==",false).get();
-  for(const doc of snapPedidos.docs){
-    await doc.ref.update({pagoParaMotoboy:true});
-  }
-  alert("✅ Todos os pedidos desse motoboy foram marcados como PAGO!");
-}
-
-carregarGanhosMensais();
 </script>
 </body>
 </html>
