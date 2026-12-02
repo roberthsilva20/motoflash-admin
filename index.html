@@ -19,6 +19,7 @@
     .botaoVermelho{background:#ff0000;color:white;font-weight:bold}
     .botaoWhatsapp{background:#25D366;color:white;font-weight:bold}
     .pedido{border:1px solid #ddd;padding:12px;border-radius:8px;margin:10px 0}
+    .chavePixCopiar{background:#e9ecef;padding:10px;border-radius:6px;cursor:pointer;font-weight:bold;margin:8px 0;}
   </style>
 </head>
 <body>
@@ -30,6 +31,7 @@
     <button class="botaoAba" onclick="trocarAba(this,'abaMeusGanhos')">💰 Meus Ganhos</button>
     <button class="botaoAba" onclick="trocarAba(this,'abaMotoboysSaldo')">💸 Saldo Motoboys</button>
     <button class="botaoAba" onclick="trocarAba(this,'abaSolicitacoesSaque')">🟡 SAQUES PENDENTES</button>
+    <button class="botaoAba" onclick="trocarAba(this,'abaListaMotoboysZap')">📱 MOTOBOYS ZAP</button>
   </div>
 
   <div id="abaPix" class="aba abaAtiva">
@@ -60,10 +62,16 @@
     <h3>🟡 SOLICITAÇÕES DE SAQUE PENDENTES</h3>
     <div id="listaSolicitacoesSaque"></div>
   </div>
+
+  <div id="abaListaMotoboysZap" class="aba">
+    <h3>📱 Lista completa dos motoboys cadastrados com WhatsApp</h3>
+    <div id="listaMotoboysZap"></div>
+  </div>
 </div>
 
 <script>
 const TAXA_DA_EMPRESA = 0.20;
+const linkGrupoWhatsapp = "https://chat.whatsapp.com/CwpMKcZveAM7G6qEOd6TMF";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBD9qiDcnYQJDGn850KUkMpiBatuP0DWT8",
@@ -78,10 +86,23 @@ const db = firebase.firestore();
 
 let listenerSaque = null;
 
+function traduzirStatus(status){
+  if(status === "aguardando-aprovacao") return "🟡 AGUARDANDO APROVAÇÃO DO DONO";
+  if(status === "confirmado") return "🟠 LIBERADO, AGUARDANDO MOTOBOY ACEITAR";
+  if(status === "aceito") return "🟢 ACEITO PELO MOTOBOY";
+  if(status === "entregue") return "🔵 PEDIDO ENTREGUE";
+  return status;
+}
+
 function formatarDataHora(timestamp){
   if(!timestamp) return "Sem data registrada";
   const data = timestamp.toDate();
   return data.toLocaleString('pt-BR');
+}
+
+function copiarChavePix(textoChave){
+  navigator.clipboard.writeText(textoChave);
+  alert("✅ CHAVE PIX COPIADA!!!");
 }
 
 function trocarAba(botaoClicado, idAba){
@@ -91,11 +112,26 @@ function trocarAba(botaoClicado, idAba){
   botaoClicado.classList.add("botaoAbaAtivo");
   if(idAba === "abaMeusGanhos") carregarGanhosMensais();
   if(idAba === "abaSolicitacoesSaque") carregarSaquesPendentes();
+  if(idAba === "abaListaMotoboysZap") carregarListaMotoboysZap();
 }
 
 async function confirmarPix(idPedido){
+  const docPedido = await db.collection("pedidos").doc(idPedido).get();
+  const d = docPedido.data();
+  const valorTotalSeguro = Number(d.valorTotal || 0);
+  const valorMotoboy = valorTotalSeguro - (valorTotalSeguro * TAXA_DA_EMPRESA);
+
+  const mensagemGrupo = `🚨 NOVO PEDIDO LIBERADO!!!
+🍽️ Restaurante: ${d.restauranteNome || "Sem nome"}
+📍 Endereço entrega: ${d.enderecoDestino || ""}
+💸 Valor para motoboy: R$ ${valorMotoboy.toFixed(2).replace(".",",")}
+🆔 ID Pedido: ${idPedido}`;
+
   await db.collection("pedidos").doc(idPedido).update({status: "confirmado"});
-  alert("✅ PIX CONFIRMADO, PEDIDO LIBERADO!");
+
+  if(confirm(`✅ PEDIDO LIBERADO!\n\nQUER ABRIR O WHATSAPP PARA AVISAR O GRUPO DOS MOTOBOYS AGORA?`)){
+    window.open(`${linkGrupoWhatsapp}?text=${encodeURIComponent(mensagemGrupo)}`,"_blank");
+  }
 }
 
 async function salvarHistoricoFechamento(){
@@ -130,7 +166,6 @@ async function marcarPedidosComoFechado(){
 
 async function marcarSaqueComoPago(idDocumentoSaque){
   if(!confirm("JÁ REALIZOU O PIX PARA O MOTOBOY?")) return;
-  const docSaque = await db.collection("solicitacoesSaque").doc(idDocumentoSaque).get();
   await db.collection("solicitacoesSaque").doc(idDocumentoSaque).update({statusSaque:"pago"});
   alert("✅ SAQUE MARCADO COMO PAGO!");
 }
@@ -144,8 +179,11 @@ function carregarSaquesPendentes(){
       htmlSaque += `
       <div class="pedido">
         <p><strong>Nome Motoboy:</strong> ${dadoSaque.nomeMotoboy || ""}</p>
-        <p><strong>Valor:</strong> R$ ${Number(dadoSaque.valorSolicitado || 0).toFixed(2).replace(".",",")}</p>
-        <button class="botaoVerde" onclick="marcarSaqueComoPago('${doc.id}')">MARCAR COMO PAGO</button>
+        <p><strong>Nome completo titular da conta:</strong> ${dadoSaque.nomeTitular || ""}</p>
+        <p><strong>Tipo da chave PIX:</strong> ${dadoSaque.tipoChavePix || ""}</p>
+        <p><strong>Valor do saque:</strong> R$ ${Number(dadoSaque.valorSolicitado || 0).toFixed(2).replace(".",",")}</p>
+        <div class="chavePixCopiar" onclick="copiarChavePix('${dadoSaque.chavePix}')">🔑 COPIAR CHAVE PIX: ${dadoSaque.chavePix}</div>
+        <button class="botaoVerde" onclick="marcarSaqueComoPago('${doc.id}')">✅ MARCAR COMO PAGO</button>
       </div>
       `;
     })
@@ -165,7 +203,30 @@ async function carregarGanhosMensais(){
   document.getElementById("caixaMeusGanhos").innerHTML = `<h3>💸 Ganhos do mês: R$ ${totalMesAtual.toFixed(2).replace(".",",")}</h3>`;
 }
 
-// LISTA DOS PEDIDOS AGUARDANDO APROVAÇÃO
+async function carregarListaMotoboysZap(){
+  try{
+    const snapMotoboys = await db.collection("usuarios").where("tipo","==","motoboy").get();
+    let htmlMb = "";
+    snapMotoboys.docs.forEach(doc=>{
+      const u = doc.data();
+      const numeroLimpo = (u.numeroWhatsapp || "").replace(/\D/g,'');
+      let linkZap = "#";
+      if(numeroLimpo.length>0) linkZap = `https://wa.me/55${numeroLimpo}`;
+      htmlMb += `
+      <div class="pedido">
+        <p><strong>Nome:</strong> ${u.nome || "Sem nome"}</p>
+        <p><strong>Whatsapp:</strong> ${u.numeroWhatsapp || "Sem número"}</p>
+        <a target="_blank" href="${linkZap}"><button class="botaoWhatsapp">CHAMAR NO WHATSAPP</button></a>
+      </div>
+      `;
+    })
+    document.getElementById("listaMotoboysZap").innerHTML = htmlMb || "<p>Nenhum motoboy cadastrado ainda!</p>";
+  }catch(e){
+    console.log("ERRO NA LISTA MOTOBOYS: ",e);
+    document.getElementById("listaMotoboysZap").innerHTML = `<p style="color:red">Erro ao carregar: ${e.message}</p>`;
+  }
+}
+
 db.collection("pedidos").where("status","==","aguardando-aprovacao").onSnapshot(snap=>{
   let htmlPix = "";
   snap.forEach(item=>{
@@ -195,7 +256,7 @@ db.collection("pedidos").orderBy("dataCriacao","desc").onSnapshot(snap=>{
     htmlHistorico += `
     <div class="pedido">
       <p><strong>Data:</strong> ${formatarDataHora(d.dataCriacao)}</p>
-      <p><strong>Status:</strong> ${d.status}</p>
+      <p><strong>Status:</strong> ${traduzirStatus(d.status)}</p>
       <p><strong>Restaurante:</strong> ${d.restauranteNome || ""}</p>
     </div>
     `;
