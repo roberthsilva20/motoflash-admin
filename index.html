@@ -129,7 +129,7 @@ async function confirmarPix(idPedido){
 
   await db.collection("pedidos").doc(idPedido).update({status: "confirmado"});
 
-  if(confirm(`✅ PEDIDO LIBERADO!\n\nQUER ABRIR O WHATSAPP PARA AVISAR O GRUPO DOS MOTOBOYS AGORA?`)){
+  if(confirm(`✅ PEDIDO LIBERADO!\n\nQUER ABRIR O GRUPO NO WHATSAPP NORMAL PARA AVISAR OS MOTOBOYS?`)){
     window.open(`${linkGrupoWhatsapp}?text=${encodeURIComponent(mensagemGrupo)}`,"_blank");
   }
 }
